@@ -211,3 +211,26 @@ test("an exhausted Learning queue shows an empty state and routes to Practice wi
   await expect(page.locator("[data-testid=learning-queue-empty]")).toBeHidden();
   await expect(page.locator("#exercise")).toHaveCount(0);
 });
+
+
+test("an active FSRS review remains active in the v2 summary after a rating", async ({ page }) => {
+  await openReturningHome(page);
+  await page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true }).click();
+  const card = page.locator("#root .learning-card");
+  await expect(card).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(() => window.__KANJI5_V16_SESSION_API__?.getSession?.()?.experience)).toBe("review");
+
+  await card.getByRole("button", { name: /(Reveal meaning & readings|Show (answer|kanji information))/ }).click();
+  await expect(card).toHaveClass(/is-revealed/);
+  await card.locator(".rating-grid button").nth(2).click();
+
+  await expect(page.locator(".session-feedback")).toBeVisible({ timeout: 10000 });
+  const projected = await page.evaluate(async () => window.__KANJI5_V19_V2_BOUNDARY__?.snapshot?.());
+  expect(projected.session.status).toBe("active");
+  expect(projected.session.completed).toBe(false);
+  expect(projected.sessionSummary.completionStatus).toBe("active");
+  expect(projected.sessionSummary.reviews).toBe(1);
+  expect(projected.sessionSummary.attempts).toBe(0);
+  expect(projected.sessionSummary.accuracy).toBeNull();
+  await expect(page.locator(".session-completion")).toHaveCount(0);
+});

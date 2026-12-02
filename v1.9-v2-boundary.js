@@ -90,7 +90,7 @@ function startupPresentationData(){
     stats
   };
 }
-function activeSession(){const current=window.__KANJI5_V16_SESSION_API__?.getSession?.();if(current?.started&&!current?.finished)return current;const rows=state.readSessionHistory?.()||[];return[...rows].reverse().find(x=>x?.status==='active')||null}
+function activeSession(){const current=window.__KANJI5_V16_SESSION_API__?.getSession?.();if(current?.started&&!current?.finished)return{...current,status:'active'};const rows=state.readSessionHistory?.()||[];return[...rows].reverse().find(x=>x?.status==='active')||null}
 function completedSession(){const rows=state.readSessionHistory?.()||[];return[...rows].reverse().find(x=>!x?.status&&(x?.modeResults||Number(x?.reviews)>0||Number(x?.recallAttempts)>0))||null}
 function learner(){return window.__KANJI5_V19_LEARNER_MODEL__?.read?.()||null}
 function loadComponentData(){
