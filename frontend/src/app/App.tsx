@@ -1016,7 +1016,7 @@ function SessionFeedback({snapshot,visible}:{snapshot:Snapshot;visible:boolean})
   const summary=snapshot.sessionSummary??{};
   const attempts=Math.max(0,Number(summary.attempts)||0);
   const correct=Math.max(0,Number(summary.correct)||0);
-  const accuracy=pct(summary.accuracy);
+  const accuracy=pct(typeof summary.accuracy==="number"?summary.accuracy:0);
   const detail=attempts>0
     ? `${fa(correct)}/${fa(attempts)} · ${fa(accuracy)}%`
     : "";
