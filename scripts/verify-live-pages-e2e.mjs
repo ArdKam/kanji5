@@ -107,6 +107,9 @@ try {
       await onboarding.waitFor({ state: 'hidden', timeout: 15000 });
     }
     await appShell.waitFor({ state: 'visible', timeout: 30000 });
+    const learningTab = page.locator('.experience-nav .experience-tab').nth(0);
+    await learningTab.waitFor({ state: 'visible', timeout: 10000 });
+    await learningTab.click();
     await page.locator('#root .learning-card').waitFor({ state: 'visible', timeout: 15000 });
 
     const reveal = page.locator('#root .learning-card-front .button.primary.wide');
@@ -128,6 +131,7 @@ try {
     });
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.locator('#root .app-shell').waitFor({ state: 'visible', timeout: 30000 });
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
     await page.locator('#root .learning-card').waitFor({ state: 'visible', timeout: 15000 });
     const reviewCountAfterReload = await page.evaluate(() => {
       const raw = localStorage.getItem('kanji5-v1-reviews');
