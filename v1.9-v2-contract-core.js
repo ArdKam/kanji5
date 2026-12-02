@@ -11,7 +11,7 @@ function clone(value){return JSON.parse(JSON.stringify(value))}
 
 export function buildDailySummaryViewModel(input={}){
   const source=input&&typeof input==='object'?input:{};
-  return Object.freeze({contractVersion:V2_BOUNDARY_VERSION,kind:'daily-summary',dueCount:Math.max(0,finite(source.dueCount,0)),newCount:Math.max(0,finite(source.newCount,0)),masteredCount:Math.max(0,finite(source.masteredCount,0)),streak:Math.max(0,finite(source.streak,0))});
+  return Object.freeze({contractVersion:V2_BOUNDARY_VERSION,kind:'daily-summary',dueCount:Math.max(0,finite(source.dueCount,0)),newCount:Math.max(0,finite(source.newCount,0)),availableNewCount:source.availableNewCount==null?null:Math.max(0,finite(source.availableNewCount,0)),masteredCount:Math.max(0,finite(source.masteredCount,0)),streak:Math.max(0,finite(source.streak,0))});
 }
 export function buildDailyGoalViewModel(input={}){
   const source=input&&typeof input==='object'?input:{};

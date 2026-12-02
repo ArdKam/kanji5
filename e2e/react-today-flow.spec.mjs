@@ -19,6 +19,7 @@ test("returning learners see the Today orientation before entering a study sessi
   await expect(page.locator(".today-home-workload")).toBeVisible();
   await expect(page.locator(".today-home-goal")).toBeVisible();
   await expect(page.locator(".today-home-primary")).toBeVisible();
+  await expect(page.locator("[data-testid=today-available-new-count]")).toHaveText("5");
   await expect(page.locator(".today-home")).not.toContainText("No session");
   await expect(page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true })).toHaveAttribute("aria-current", "page");
 

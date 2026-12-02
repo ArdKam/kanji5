@@ -31,6 +31,7 @@ export type Snapshot = {
   dailySummary?: {
     dueCount?: number;
     newCount?: number;
+    availableNewCount?: number | null;
     masteredCount?: number;
     streak?: number;
   };

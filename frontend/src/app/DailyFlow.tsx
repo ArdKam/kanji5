@@ -19,7 +19,9 @@ export function TodayHome({
   busy?: boolean;
 } & FlowActions) {
   const dueCount = Math.max(0, Number(snapshot.dailySummary?.dueCount) || 0);
-  const newCount = Math.max(0, Number(snapshot.dailySummary?.newCount) || 0);
+  const availableNewCount = snapshot.dailySummary?.availableNewCount == null
+    ? null
+    : Math.max(0, Number(snapshot.dailySummary.availableNewCount) || 0);
   const completed = Math.max(0, Number(snapshot.dailyGoal?.completed) || 0);
   const target = Math.max(1, Number(snapshot.dailyGoal?.target) || 1);
   const goalProgress = Math.max(0, Math.min(100, Math.round(
@@ -32,7 +34,7 @@ export function TodayHome({
     snapshot.session?.resumed === true ||
     (snapshot.session?.status === "active" && Number(snapshot.session.completionFraction) > 0),
   );
-  const recommendation = hasActiveWork ? "resume" : dueCount + newCount > 0 ? "learning" : "practice";
+  const recommendation = hasActiveWork ? "resume" : dueCount > 0 || availableNewCount === null || availableNewCount > 0 ? "learning" : "practice";
   const primaryTitle = recommendation === "resume"
     ? t("todayResumeTitle", language)
     : recommendation === "learning"
@@ -80,8 +82,8 @@ export function TodayHome({
           <span>{t("todayReviews", language)}</span>
         </div>
         <div className="today-home-metric">
-          <strong>{formatNumber(newCount, language)}</strong>
-          <span>{t("todayNewKanji", language)}</span>
+          <strong data-testid="today-available-new-count">{availableNewCount === null ? "—" : formatNumber(availableNewCount, language)}</strong>
+          <span>{t("todayAvailableNewKanji", language)}</span>
         </div>
       </section>
 
@@ -134,8 +136,10 @@ export function SessionCompletion({
   const correct = Math.max(0, Math.min(attempts, Number(snapshot.sessionSummary?.correct) || 0));
   const accuracy = Math.max(0, Math.min(100, Math.round(Number(snapshot.sessionSummary?.accuracy || 0) * 100)));
   const dueCount = Math.max(0, Number(snapshot.dailySummary?.dueCount) || 0);
-  const newCount = Math.max(0, Number(snapshot.dailySummary?.newCount) || 0);
-  const learningAvailable = dueCount + newCount > 0;
+  const availableNewCount = snapshot.dailySummary?.availableNewCount == null
+    ? null
+    : Math.max(0, Number(snapshot.dailySummary.availableNewCount) || 0);
+  const learningAvailable = dueCount > 0 || availableNewCount === null || availableNewCount > 0;
 
   return (
     <section className="surface card session-completion" aria-labelledby="session-completion-title" data-testid="session-completion">

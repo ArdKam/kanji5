@@ -33,6 +33,8 @@ let publishRevision=0;
 function runtimePresentationData(now=Date.now(),includeStats=true){
   const app=state.readAppState?.()||{},deck=state.readDeck?.()||[],cards=app.cards&&typeof app.cards==='object'?app.cards:{};
   const settings={...(state.DEFAULTS||{}),...(app.settings||{}),...(state.readSettings?.()||{})};
+  const queueAvailability=window.__KANJI5_V19_REVIEW_BRIDGE__?.getQueueAvailability?.();
+  const availableNewCount=queueAvailability?.ready===true?Math.max(0,Number(queueAvailability.availableNewCount)||0):null;
   let dueCount=0,masteredCount=0;
   const upcoming=[];
   for(const item of deck){
@@ -74,14 +76,14 @@ function runtimePresentationData(now=Date.now(),includeStats=true){
     if(reviewSummary)nonAgainReviews=Math.max(0,Math.min(Number(reviewSummary.totalReviews)||0,Number(reviewSummary.nonAgainReviews)||0));const totalReviews=reviewSummary?Math.max(0,Number(reviewSummary.totalReviews)||0):reviews.length;stats={...baseStats,totalReviews,nonAgainRate:totalReviews?nonAgainReviews/totalReviews:0,leechCount,last7:trimmedDays,masteryDistribution};
   }
   const newCount=Math.min(Math.max(0,Number(app.todayNew)||0),Math.max(1,Number(settings.dailyNew)||5));
-  return {dailySummary:{dueCount,newCount,masteredCount,streak:Number(app.streak?.current)||0},dailyGoal:{completed:Number(app.todayReviewCount)||0,target:Math.max(1,Number(settings.dailyGoal)||20),celebrated:Boolean(app.goalCelebrated)},upcomingReviews:upcoming.slice(0,6),settings,stats};
+  return {dailySummary:{dueCount,newCount,availableNewCount,masteredCount,streak:Number(app.streak?.current)||0},dailyGoal:{completed:Number(app.todayReviewCount)||0,target:Math.max(1,Number(settings.dailyGoal)||20),celebrated:Boolean(app.goalCelebrated)},upcomingReviews:upcoming.slice(0,6),settings,stats};
 }
 function startupPresentationData(){
   const app=state.readAppState?.()||{},deck=state.readDeck?.()||[],cards=app.cards&&typeof app.cards==='object'?app.cards:{};
   const settings={...(state.DEFAULTS||{}),...(app.settings||{}),...(state.readSettings?.()||{})};
   const stats={totalReviews:0,nonAgainRate:0,studiedCount:Object.keys(cards).length,deckSize:deck.length,longestStreak:Number(app.streak?.longest)||0,currentStreak:Number(app.streak?.current)||0,leechCount:0,last7:[],masteryDistribution:{unseen:deck.length,learning:0,attention:0,stable:0,mastered:0,average:0,total:deck.length}};
   return {
-    dailySummary:{dueCount:0,newCount:Math.min(Math.max(0,Number(app.todayNew)||0),Math.max(1,Number(settings.dailyNew)||5)),masteredCount:0,streak:Number(app.streak?.current)||0},
+    dailySummary:{dueCount:0,newCount:Math.min(Math.max(0,Number(app.todayNew)||0),Math.max(1,Number(settings.dailyNew)||5)),availableNewCount:null,masteredCount:0,streak:Number(app.streak?.current)||0},
     dailyGoal:{completed:Number(app.todayReviewCount)||0,target:Math.max(1,Number(settings.dailyGoal)||20),celebrated:Boolean(app.goalCelebrated)},
     upcomingReviews:[],
     settings,
