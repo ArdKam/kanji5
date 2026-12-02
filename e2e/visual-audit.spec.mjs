@@ -207,6 +207,10 @@ test('capture a reviewable visual audit across core product surfaces and breakpo
 
     await onboarding.getByRole('button', { name: 'Skip setup', exact: true }).click();
     await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.today-home')).toBeVisible({ timeout: 15_000 });
+    await capture('05-today-desktop');
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+    await expect(page.locator('.today-home')).toBeHidden({ timeout: 15_000 });
     await expect(page.locator('#root .learning-card')).toBeVisible({ timeout: 15_000 });
     await capture('05-learning-desktop');
     await captureScrolled('05-learning-desktop', { scope: 'page', ratio: 1 });
