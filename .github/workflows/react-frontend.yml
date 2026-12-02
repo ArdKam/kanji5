@@ -133,8 +133,17 @@ jobs:
         working-directory: .
         run: npx playwright install --with-deps firefox
       - name: Run Firefox compatibility smoke
+        id: firefox_compat
         working-directory: .
         run: npx playwright test --config=playwright.compat.config.mjs --timeout=20000 --retries=0 --project=firefox e2e/react-browser-compat.spec.mjs
+      - name: Upload Firefox compatibility failure diagnostics
+        if: always() && steps.firefox_compat.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-compat-diagnostics
+          path: test-results/compat/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Run React PWA release gate
         working-directory: .
         run: npx playwright test --timeout=20000 --retries=0 e2e/react-pwa-release.spec.mjs
