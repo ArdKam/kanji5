@@ -67,11 +67,24 @@ async function startForcedMode(page,mode){
   },{character,mode});
   await page.getByRole('button',{name:'تمرین',exact:true}).click();
   await expect(page.locator('#root .practice-home')).toBeVisible({timeout:5000});
-  // Start the practice session first; then override the authoritative next-mode
-  // selector, matching the established deterministic mode fixtures.
+  // Wrap the bridge entry point so the forced mode is installed after the
+  // boundary starts/resumes Practice and immediately before education selects.
   await page.evaluate(async mode=>{
     await import('./v1.6-session-feedback.js');
-    window.__KANJI5_V16_SESSION_AUTH__=Object.freeze({nextMode:()=>mode,consumeMode:()=>{}});
+    const bridge=window.__KANJI5_EDU_BRIDGE__;
+    if(!bridge?.start)throw new Error('Education bridge is unavailable');
+    const originalStart=bridge.start.bind(bridge);
+    window.__KANJI5_EDU_BRIDGE__=Object.freeze({
+      ...bridge,
+      start:async(...args)=>{
+        const auth=window.__KANJI5_V16_SESSION_AUTH__||{};
+        window.__KANJI5_V16_SESSION_AUTH__=Object.freeze({
+          ...auth,
+          nextMode:available=>Array.isArray(available)&&available.includes(mode)?mode:null
+        });
+        return originalStart(...args);
+      }
+    });
   },mode);
   await page.getByRole('button',{name:'شروع تمرین',exact:true}).click();
   try{
