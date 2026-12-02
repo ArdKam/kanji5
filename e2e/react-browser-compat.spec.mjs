@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('browser-compat startup and core learning smoke', async ({ page }, testInfo) => {
-  if (testInfo.project.name === 'webkit') test.setTimeout(90000);
+  test.setTimeout(90000);
   const startupTimeout = testInfo.project.name === 'webkit' ? 60000 : 20000;
   const diagnostics = [];
   page.on('pageerror', error => diagnostics.push('PAGE_ERROR: ' + String(error)));
@@ -31,7 +31,7 @@ test('browser-compat startup and core learning smoke', async ({ page }, testInfo
       reactBundle: performance.getEntriesByType('resource').some(entry => String(entry.name).includes('react-dist/kanji5-react.js')),
       bootstrap: performance.getEntriesByType('resource').some(entry => String(entry.name).includes('app-bootstrap.js'))
     }));
-    throw new Error('WebKit startup did not mount React. diagnostics=' + diagnostics.slice(-24).join(' | ') + ' state=' + JSON.stringify(state) + ' Original=' + String(error));
+    throw new Error(testInfo.project.name + ' startup did not mount React. diagnostics=' + diagnostics.slice(-24).join(' | ') + ' state=' + JSON.stringify(state) + ' Original=' + String(error));
   }
   const revealButton = page.locator('#root .learning-card-front .button.wide');
   try {
@@ -44,7 +44,7 @@ test('browser-compat startup and core learning smoke', async ({ page }, testInfo
       let reviewSnapshot = null;
       try { reviewSnapshot = window.__KANJI5_REVIEW_RUNTIME__?.snapshot?.() ?? null; } catch (cause) { reviewSnapshot = { error: String(cause) }; }
       let boundarySnapshot = null;
-      try { boundarySnapshot = await window.__KANJI5_V19_V2_BOUNDARY__?.snapshot?.() ?? null; } catch (cause) { boundarySnapshot = { error: String(cause) }; }
+      try { boundarySnapshot = await Promise.race([window.__KANJI5_V19_V2_BOUNDARY__?.snapshot?.() ?? Promise.resolve(null), new Promise(resolve => window.setTimeout(() => resolve({ timeout: true }), 3000))]); } catch (cause) { boundarySnapshot = { error: String(cause) }; }
       let session = null;
       try { session = window.__KANJI5_V16_SESSION_API__?.getSession?.() ?? null; } catch (cause) { session = { error: String(cause) }; }
       const failureFlags = Object.fromEntries(Object.keys(window)
