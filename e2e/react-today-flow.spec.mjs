@@ -94,3 +94,49 @@ test("a persisted Practice session resumes into Practice rather than Learning", 
   await expect(page.locator(".practice-home")).toBeVisible({ timeout: 15000 });
   await expect(page.locator("#root .learning-card")).toBeHidden();
 });
+
+
+test("completed Practice sessions show the same completion summary without covering an active exercise", async ({ page }) => {
+  await openReturningHome(page);
+  await page.locator(".experience-nav").getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.locator(".practice-home")).toBeVisible({ timeout: 15000 });
+  await expect.poll(async () => page.evaluate(() => {
+    const session = window.__KANJI5_V16_SESSION_API__?.getSession?.();
+    return Boolean(session?.started && session?.experience === "practice");
+  }), { timeout: 15000 }).toBe(true);
+
+  const summary = await page.evaluate(async () => {
+    const api = window.__KANJI5_V16_SESSION_API__;
+    const finished = api?.finish?.();
+    if (!finished?.sessionId) throw new Error("The Practice session could not be finished");
+    await new Promise(resolve => window.setTimeout(resolve, 100));
+
+    const state = window.__KANJI5_STATE__;
+    const history = state?.readSessionHistory?.();
+    if (!Array.isArray(history)) throw new Error("Session history is unavailable");
+    const index = history.map(row => row?.sessionId).lastIndexOf(finished.sessionId);
+    if (index < 0) throw new Error("The finished Practice session was not persisted");
+
+    history[index] = {
+      ...history[index],
+      modeResults: {
+        meaning: { attempts: 2, correct: 1 },
+        reading: { attempts: 0, correct: 0 },
+        production: { attempts: 0, correct: 0 },
+        vocabulary: { attempts: 0, correct: 0 },
+        context: { attempts: 0, correct: 0 }
+      }
+    };
+    if (!state.writeSessionHistory?.(history)) throw new Error("The Practice completion fixture could not be saved");
+
+    const snapshot = await window.__KANJI5_V19_V2_BOUNDARY__?.snapshot?.();
+    if (!snapshot?.sessionSummary) throw new Error("The Practice session summary was not produced");
+    document.dispatchEvent(new CustomEvent("kanji5:v1.9-v2-view-models", { detail: snapshot }));
+    return snapshot.sessionSummary;
+  });
+
+  expect(summary).toMatchObject({ attempts: 2, correct: 1, completionStatus: "complete" });
+  await expect(page.locator(".practice-home")).toBeHidden();
+  await expect(page.locator(".session-completion")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("[data-testid=session-completion-correct]")).toHaveText("1 / 2");
+});
