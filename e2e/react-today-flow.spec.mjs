@@ -1,0 +1,71 @@
+import { test, expect } from "@playwright/test";
+
+async function openReturningHome(page) {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem("kanji5-onboarding-v2", "complete");
+    localStorage.setItem("kanji5-ui-language", "en");
+  });
+  await page.goto("/");
+  await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+  await expect(page.locator(".today-home")).toBeVisible({ timeout: 20000 });
+}
+
+test("returning learners see the Today orientation before entering a study session", async ({ page }) => {
+  await openReturningHome(page);
+
+  await expect(page.locator(".today-home-header")).toContainText("Your study plan");
+  await expect(page.locator(".today-home-workload")).toBeVisible();
+  await expect(page.locator(".today-home-goal")).toBeVisible();
+  await expect(page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true })).toHaveAttribute("aria-current", "page");
+
+  await page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true }).click();
+  await expect(page.locator(".today-home")).toBeHidden();
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
+});
+
+test("completed sessions show a defensible summary and an explicit stop option", async ({ page }) => {
+  await openReturningHome(page);
+  await expect.poll(async () => page.evaluate(() => {
+    const session = window.__KANJI5_V16_SESSION_API__?.getSession?.();
+    return Boolean(session?.started && window.__KANJI5_V16_SESSION_API__?.finish);
+  }), { timeout: 15000 }).toBe(true);
+
+  const summary = await page.evaluate(async () => {
+    const api = window.__KANJI5_V16_SESSION_API__;
+    const finished = api?.finish?.();
+    if (!finished?.sessionId) throw new Error("The active session could not be finished");
+
+    const state = window.__KANJI5_STATE__;
+    const history = state?.readSessionHistory?.();
+    if (!Array.isArray(history)) throw new Error("Session history is unavailable");
+    const index = history.map(row => row?.sessionId).lastIndexOf(finished.sessionId);
+    if (index < 0) throw new Error("The finished session was not persisted");
+
+    history[index] = {
+      ...history[index],
+      modeResults: {
+        meaning: { attempts: 3, correct: 2 },
+        reading: { attempts: 0, correct: 0 },
+        production: { attempts: 0, correct: 0 },
+        vocabulary: { attempts: 0, correct: 0 },
+        context: { attempts: 0, correct: 0 }
+      }
+    };
+    if (!state.writeSessionHistory?.(history)) throw new Error("The completed session fixture could not be saved");
+
+    const snapshot = await window.__KANJI5_V19_V2_BOUNDARY__?.snapshot?.();
+    if (!snapshot?.sessionSummary) throw new Error("The v1.9/v2 summary was not produced");
+    document.dispatchEvent(new CustomEvent("kanji5:v1.9-v2-view-models", { detail: snapshot }));
+    return snapshot.sessionSummary;
+  });
+
+  expect(summary).toMatchObject({ attempts: 3, correct: 2, completionStatus: "complete" });
+  await expect(page.locator(".session-completion")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("[data-testid=session-completion-correct]")).toHaveText("2 / 3");
+
+  await page.getByRole("button", { name: "Stop for now", exact: true }).click();
+  await expect(page.locator(".session-completion")).toBeHidden();
+  await expect(page.locator(".today-home")).toBeVisible();
+});

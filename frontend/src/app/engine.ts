@@ -42,6 +42,8 @@ export type Snapshot = {
   };
   upcomingReviews?: { character: string; dueAt: string }[];
   session?: {
+    sessionId?: string;
+    experience?: string;
     status?: string;
     completionFraction?: number;
     plannedTotal?: number;
@@ -98,6 +100,8 @@ export type Snapshot = {
     reasons?: string[];
   };
   sessionSummary?: {
+    sessionId?: string;
+    completionStatus?: string;
     attempts?: number;
     correct?: number;
     accuracy?: number;

@@ -8,6 +8,7 @@ import { StrokeOrderViewer } from "./StrokeOrderViewer";
 import { StatsDialog } from "./StatsDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { PracticeHome } from "./PracticeHome";
+import { SessionCompletion, TodayHome } from "./DailyFlow";
 import { GrammarDialog } from "./GrammarDialog";
 import { ReadingLabDialog } from "./ReadingLabDialog";
 import { MnemonicsDialog } from "./MnemonicsDialog";
@@ -1056,6 +1057,8 @@ function App(){
   const [onboardingComplete,setOnboardingComplete]=useState(()=>isOnboardingComplete());
   const [snapshot,setSnapshot]=useState<Snapshot|null>(()=>getInitialSnapshot()),[snapshotHydrated,setSnapshotHydrated]=useState(()=>Boolean(getInitialSnapshot())),[busy,setBusy]=useState(false),[error,setError]=useState(""),[practiceRecoveryRequired,setPracticeRecoveryRequired]=useState(false),[experience,setExperience]=useState<"review"|"practice"|"dictionary">("review"),[practiceMode,setPracticeMode]=useState<"home"|"exercise">("home"),[statsOpen,setStatsOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[grammarOpen,setGrammarOpen]=useState(false),[readingLabOpen,setReadingLabOpen]=useState(false),[mnemonicsOpen,setMnemonicsOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false),[secondaryPage,setSecondaryPage]=useState<"stats"|"grammar"|"readingLab"|"mnemonics"|"settings"|"account"|null>(null),[headerMenuOpen,setHeaderMenuOpen]=useState(false),[dictionaryLookupCharacter,setDictionaryLookupCharacter]=useState<string|null>(null),[mnemonicCatalog,setMnemonicCatalog]=useState<KanjiCatalogItem[]>([]),[mnemonicPersonalMnemonics,setMnemonicPersonalMnemonics]=useState<Record<string,string>>({}),[mnemonicCatalogState,setMnemonicCatalogState]=useState<"idle"|"loading"|"ready"|"error">("idle"),[mnemonicCatalogError,setMnemonicCatalogError]=useState(""),[mnemonicCatalogRetry,setMnemonicCatalogRetry]=useState(0),[language,setLanguageState]=useState<Language>(()=>getLanguage()),[themePreference,setThemePreference]=useState<ThemePreference>(()=>getThemePreference());
   const [sessionFeedbackVisible,setSessionFeedbackVisible]=useState(false);
+  const [todayHomeOpen,setTodayHomeOpen]=useState(()=>isOnboardingComplete());
+  const [dismissedSessionId,setDismissedSessionId]=useState<string|null>(null);
   const [topicBrowserOpen,setTopicBrowserOpen]=useState(false);
   const topicStudyId=snapshot?.customStudyTopicId??null;
   const topicStudyLabel=topicStudyId?getTopicLabel(topicStudyId,language):null;
@@ -1135,6 +1138,10 @@ function App(){
   const yieldToBrowser=useCallback(()=>new Promise<void>(resolve=>{if(typeof window==="undefined"){resolve();return}if(typeof window.requestAnimationFrame==="function"){window.requestAnimationFrame(()=>resolve());}else{window.setTimeout(resolve,0);}}),[]);
   async function action<T>(task:()=>Promise<T>, refreshSnapshot=true):Promise<T|undefined>{setBusy(true);setError("");setPracticeRecoveryRequired(false);await yieldToBrowser();try{const result=await task();if(refreshSnapshot)setSnapshot(await readSnapshot());return result}catch(e){const code=e instanceof Error?e.message:"";const canRecoverToLearning=code==="KANJI5_NO_EXERCISE_AVAILABLE"||code==="KANJI5_EXERCISE_READY_TIMEOUT";setPracticeRecoveryRequired(canRecoverToLearning);const message=code==="KANJI5_NO_EXERCISE_AVAILABLE"?(language==="fa"?"فعلاً تمرین قابل انجامی در دسترس نیست. از یادگیری شروع کن و بعد دوباره تمرین را امتحان کن.":"No exercise is available yet. Start with Learning, then try Practice again."):code==="KANJI5_EXERCISE_READY_TIMEOUT"?(language==="fa"?"شروع تمرین طول کشید. می‌توانی به یادگیری برگردی و دوباره تلاش کنی.":"Practice took too long to start. You can return to Learning and try again."):code||(language==="fa"?"عملیات انجام نشد.":"The operation failed.");setError(message);return undefined}finally{setBusy(false)}}
   const progress=pct(snapshot?.session?.completionFraction);const hasSessionProgress=snapshot?.session?.status==="active"&&Number(snapshot?.session?.plannedTotal||0)>0;const showExercise=experience==="practice";const showDictionary=experience==="dictionary";
+  const showTodayHome=todayHomeOpen&&experience==="review";
+  const sessionCompletionId=String(snapshot?.sessionSummary?.sessionId||snapshot?.session?.sessionId||"");
+  const sessionCompletionAttempts=Math.max(0,Number(snapshot?.sessionSummary?.attempts)||0);
+  const showSessionCompletion=Boolean(!showTodayHome&&!showDictionary&&!topicStudyLabel&&snapshot?.session?.status!=="active"&&snapshot?.sessionSummary?.completionStatus==="complete"&&sessionCompletionAttempts>0&&sessionCompletionId&&dismissedSessionId!==sessionCompletionId);
   useEffect(()=>{
     if(!headerMenuOpen)return;
     const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -1191,7 +1198,7 @@ function App(){
   </div>
 </aside></>:null}</div><AccountButton language={language} disabled={headerMenuOpen} onClick={()=>{setAccountOpen(true);setSecondaryPage(null)}}/></div>
     </header>
-    <nav className={"experience-nav active-tab-"+experience} aria-label={t("learningPath",language)} inert={headerMenuOpen}><span className="experience-tab-indicator" aria-hidden="true"/><button className={"experience-tab "+(experience==="review"?"active":"")} type="button" aria-current={experience==="review"?"page":undefined} onClick={()=>{changeExperience("review");void action(async()=>{await startLearningExperience();await clearTransient()})}}><UiIcon name="learning" /><span>{t("learning",language)}</span></button><button className={"experience-tab "+(experience==="practice"?"active":"")} type="button" aria-current={experience==="practice"?"page":undefined} onClick={()=>{changeExperience("practice");void action(async()=>{await clearCustomStudyFilter();await startPracticeExperience();setPracticeMode("home")})}}><UiIcon name="recall" /><span>{t("activeRecall",language)}</span></button><button className={"experience-tab "+(experience==="dictionary"?"active":"")} type="button" aria-current={experience==="dictionary"?"page":undefined} onClick={()=>{changeExperience("dictionary");void action(async()=>{await clearCustomStudyFilter();await clearTransient()})}}><UiIcon name="dictionary" /><span>{t("dictionary",language)}</span></button></nav><main id="primary-content" className="content mobile-study-flow" inert={headerMenuOpen}>      {error ? <section className="surface app-error-banner" role="alert" aria-live="assertive"><div><strong>{t("actionFailed",language)}</strong><p>{error}</p></div>{practiceRecoveryRequired&&showExercise?<button className="button primary" type="button" onClick={()=>{setError("");setPracticeRecoveryRequired(false);changeExperience("review");void action(async()=>{await startLearningExperience();await clearTransient()});}}>{t("learning",language)}</button>:null}<button className="button secondary" type="button" onClick={()=>{setError("");setPracticeRecoveryRequired(false);}}>{t("close",language)}</button></section> : null}
+    <nav className={"experience-nav active-tab-"+experience} aria-label={t("learningPath",language)} inert={headerMenuOpen}><span className="experience-tab-indicator" aria-hidden="true"/><button className={"experience-tab "+(experience==="review"?"active":"")} type="button" aria-current={experience==="review"?"page":undefined} onClick={()=>{setTodayHomeOpen(false);changeExperience("review");void action(async()=>{await startLearningExperience();await clearTransient()})}}><UiIcon name="learning" /><span>{t("learning",language)}</span></button><button className={"experience-tab "+(experience==="practice"?"active":"")} type="button" aria-current={experience==="practice"?"page":undefined} onClick={()=>{setTodayHomeOpen(false);changeExperience("practice");void action(async()=>{await clearCustomStudyFilter();await startPracticeExperience();setPracticeMode("home")})}}><UiIcon name="recall" /><span>{t("activeRecall",language)}</span></button><button className={"experience-tab "+(experience==="dictionary"?"active":"")} type="button" aria-current={experience==="dictionary"?"page":undefined} onClick={()=>{setTodayHomeOpen(false);changeExperience("dictionary");void action(async()=>{await clearCustomStudyFilter();await clearTransient()})}}><UiIcon name="dictionary" /><span>{t("dictionary",language)}</span></button></nav><main id="primary-content" className="content mobile-study-flow" inert={headerMenuOpen}>      {error ? <section className="surface app-error-banner" role="alert" aria-live="assertive"><div><strong>{t("actionFailed",language)}</strong><p>{error}</p></div>{practiceRecoveryRequired&&showExercise?<button className="button primary" type="button" onClick={()=>{setError("");setPracticeRecoveryRequired(false);changeExperience("review");void action(async()=>{await startLearningExperience();await clearTransient()});}}>{t("learning",language)}</button>:null}<button className="button secondary" type="button" onClick={()=>{setError("");setPracticeRecoveryRequired(false);}}>{t("close",language)}</button></section> : null}
       {secondaryPage ? <section className="secondary-page-host" aria-label={t("more",language)}>
         {secondaryPage==="stats" ? <StatsDialog open={statsOpen} snapshot={snapshot??{}} language={language} onClose={closeSecondaryPage} onStudyWeak={async()=>{closeSecondaryPage();const result=await action(async()=>{await clearTransient();return await startCustomStudy({focus:"weak",limit:5});});if(result?.started)setExperience("review");}}/> : null}
         {secondaryPage==="settings" ? <SettingsDialog
@@ -1221,7 +1228,7 @@ function App(){
           onClose={closeSecondaryPage}
         /> : null}
         </section> : showDictionary?<Suspense fallback={<section className="surface loading" role="status" aria-live="polite">{t("loading",language)}</section>}><DictionaryPageRoute language={language} externalSelectedCharacter={dictionaryLookupCharacter} onExternalSelectionConsumed={()=>setDictionaryLookupCharacter(null)}/></Suspense>:<>
-              {!showExercise ? <div className="card-topline">
+              {!showExercise && !showTodayHome && !showSessionCompletion ? <div className="card-topline">
                 <div className="learning-session-context">
                   <p className="eyebrow">{topicStudyLabel?learningCopy("topicSessionLabel",language):t("learning",language)}</p>
                   <strong>{topicStudyLabel || learningCopy("recommendedLearning",language)}</strong>
@@ -1230,7 +1237,48 @@ function App(){
                   <UiIcon name="dictionary" size={17}/><span>{learningCopy("learnByTopic",language)}</span>
                 </button>
               </div> : null}
-              {showExercise ? (
+              {showTodayHome ? (
+                snapshotHydrated && snapshot ? (
+                  <TodayHome
+                    snapshot={snapshot}
+                    language={language}
+                    busy={busy}
+                    onStartLearning={()=>{
+                      setTodayHomeOpen(false);
+                      changeExperience("review");
+                      void action(async()=>{await startLearningExperience();await clearTransient()});
+                    }}
+                    onStartPractice={()=>{
+                      setTodayHomeOpen(false);
+                      changeExperience("practice");
+                      void action(async()=>{await clearCustomStudyFilter();await startPracticeExperience();setPracticeMode("home")});
+                    }}
+                  />
+                ) : <LoadingSummary/>
+              ) : showSessionCompletion ? (
+                <SessionCompletion
+                  snapshot={snapshot!}
+                  language={language}
+                  busy={busy}
+                  onContinueLearning={()=>{
+                    setDismissedSessionId(sessionCompletionId);
+                    setTodayHomeOpen(false);
+                    changeExperience("review");
+                    void action(async()=>{await startLearningExperience();await clearTransient()});
+                  }}
+                  onStartPractice={()=>{
+                    setDismissedSessionId(sessionCompletionId);
+                    setTodayHomeOpen(false);
+                    changeExperience("practice");
+                    void action(async()=>{await clearCustomStudyFilter();await startPracticeExperience();setPracticeMode("home")});
+                  }}
+                  onDone={()=>{
+                    setDismissedSessionId(sessionCompletionId);
+                    setTodayHomeOpen(true);
+                    changeExperience("review");
+                  }}
+                />
+              ) : showExercise ? (
   practiceMode==="exercise" && snapshot?.exercise?.mode ? (
     <>
       <Exercise snapshot={snapshot} busy={busy} onSubmit={(v,meta)=>action(()=>submitExercise(v,meta),false)} onDontKnow={()=>action(dontKnow,false)} onSelfReport={knewIt=>action(()=>selfReportProduction(knewIt),false)} onNext={()=>action(nextExercise)} onRetry={()=>action(retryExercise,false)} onExit={()=>setPracticeMode("home")}/>
@@ -1258,9 +1306,9 @@ function App(){
     
   )
 ) : snapshot?.learning?.active ? <Learning card={snapshot.learning} snapshot={snapshot} busy={busy} onReveal={()=>void action(revealLearning)} onRate={r=>void action(async()=>{const ok=await rateLearning(r);if(ok)setSessionFeedbackVisible(true);setExperience("review")})}/> : snapshot&&topicStudyLabel?<section className="surface empty-state topic-session-complete"><p className="eyebrow red">{learningCopy("topicSessionLabel",language)}</p><h2>{learningCopy("topicSessionComplete",language)}</h2><p>{learningCopy("topicSessionCompleteHint",language)}</p><button className="button primary" type="button" onClick={()=>{void action(async()=>{await startLearningExperience();await clearTransient()})}}>{learningCopy("backToRecommended",language)}</button></section>:snapshot?<section className="surface empty-state"><h2>{t("noSession")}</h2><p>{t("startExercise")}</p><button className="button primary" type="button" onClick={()=>{void action(startExercise)}}>{t("startExercise")}</button></section>:<LoadingLearning/>}
-              {!showExercise?(snapshot?<SessionFeedback snapshot={snapshot} visible={sessionFeedbackVisible}/>:null):null}        {!showExercise?(snapshotHydrated&&snapshot?<DailySummary snapshot={snapshot}/>:<LoadingSummary/>):null}
-              {!showExercise?(snapshotHydrated&&snapshot?.dailyGoal?<section className="surface goal"><div className="goal-top" data-celebrated={snapshot.dailyGoal.celebrated?"true":"false"}><strong>{t("dailyGoal")}: {fa(snapshot.dailyGoal.completed??0)}/{fa(snapshot.dailyGoal.target??0)}</strong><span>{snapshot.dailyGoal.celebrated?"🎉 "+t("completed"):""}</span></div><Progress value={pct(snapshot.dailyGoal.progress)} label={t("dailyGoal")}/></section>:<LoadingGoal/>):null}
-              {!showExercise?(snapshotHydrated&&snapshot?.upcomingReviews?.length?<details className="surface upcoming"><summary>{t("upcomingReviews")}</summary><div className="upcoming-body">{snapshot.upcomingReviews.map(r=><div className="upcoming-row" key={r.character+r.dueAt}><strong lang="ja">{r.character}</strong><span>{new Date(r.dueAt).toLocaleString(language==="fa"?"fa-IR":"en-US",{dateStyle:"medium",timeStyle:"short"})}</span></div>)}</div></details>:snapshot?<></>:<LoadingUpcoming/>):null}
+              {!showExercise&&!showTodayHome&&!showSessionCompletion?(snapshot?<SessionFeedback snapshot={snapshot} visible={sessionFeedbackVisible}/>:null):null}        {!showExercise&&!showTodayHome&&!showSessionCompletion?(snapshotHydrated&&snapshot?<DailySummary snapshot={snapshot}/>:<LoadingSummary/>):null}
+              {!showExercise&&!showTodayHome&&!showSessionCompletion?(snapshotHydrated&&snapshot?.dailyGoal?<section className="surface goal"><div className="goal-top" data-celebrated={snapshot.dailyGoal.celebrated?"true":"false"}><strong>{t("dailyGoal")}: {fa(snapshot.dailyGoal.completed??0)}/{fa(snapshot.dailyGoal.target??0)}</strong><span>{snapshot.dailyGoal.celebrated?"🎉 "+t("completed"):""}</span></div><Progress value={pct(snapshot.dailyGoal.progress)} label={t("dailyGoal")}/></section>:<LoadingGoal/>):null}
+              {!showExercise&&!showTodayHome&&!showSessionCompletion?(snapshotHydrated&&snapshot?.upcomingReviews?.length?<details className="surface upcoming"><summary>{t("upcomingReviews")}</summary><div className="upcoming-body">{snapshot.upcomingReviews.map(r=><div className="upcoming-row" key={r.character+r.dueAt}><strong lang="ja">{r.character}</strong><span>{new Date(r.dueAt).toLocaleString(language==="fa"?"fa-IR":"en-US",{dateStyle:"medium",timeStyle:"short"})}</span></div>)}</div></details>:snapshot?<></>:<LoadingUpcoming/>):null}
 
       </>}
     </main>
