@@ -1113,7 +1113,7 @@ function App(){
     let mounted=true;
     const listener=(e:Event)=>{const d=(e as CustomEvent<Snapshot>).detail;if(mounted&&d){setSnapshot(d);setSnapshotHydrated(true)}};
     document.addEventListener("kanji5:v1.9-v2-view-models",listener);
-    if(!showOnboarding)void startLearningSession().catch(()=>{});
+    if(!showOnboarding&&!todayHomeOpen)void startLearningSession().catch(()=>{});
     void readStartupSnapshot().then(s=>{
       if(!mounted)return;
       setSnapshot(s);
