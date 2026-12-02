@@ -150,7 +150,7 @@ export function SessionCompletion({
           <span>{t("sessionCorrect", language)}</span>
         </div>
         <div className="session-completion-result">
-          <strong>{formatNumber(accuracy, language)}٪{language === "en" ? "" : ""}</strong>
+          <strong>{formatNumber(accuracy, language)}{language === "en" ? "%" : "٪"}</strong>
           <span>{t("sessionAccuracy", language)}</span>
         </div>
       </div>
