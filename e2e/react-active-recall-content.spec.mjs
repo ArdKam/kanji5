@@ -73,11 +73,10 @@ async function startForcedMode(page,mode){
         if(!state.writeKnowledge(knowledge))throw new Error('Could not seed prior core-recall evidence');
         const seeded=Number(state.readKnowledge()?.[character]?.meaning?.attempts)||0;
         if(seeded<1)throw new Error('Prior core-recall evidence was not persisted');
-        const auth=window.__KANJI5_V16_SESSION_AUTH__||{};
-        window.__KANJI5_V16_SESSION_AUTH__=Object.freeze({
-          ...auth,
-          nextMode:available=>Array.isArray(available)&&available.includes(mode)?mode:null
-        });
+        // The adaptive planner owns nextMode once installed; use its
+        // existing one-shot override instead of replacing the wrapped API.
+        window.__KANJI5_V19_RECOVERY_NEXT_MODE__=mode;
+        window.__KANJI5_V19_RECOVERY_NEXT_MODE_USED__=false;
         return originalStart(...args);
       }
     });
