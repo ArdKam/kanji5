@@ -1,10 +1,11 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync('v1.5-fsrs-sync-core.js','utf8');
 const moduleSource=source.replace(/export (function|const) /g,'$1 ').replace(/export \{[^}]+\};?/g,'');
 const wrapped=`${moduleSource};globalThis.__api={mergeReviewEvents,replayCards,latestEventByCard,eventKey,compareEvents}`;
 const ctx={structuredClone:global.structuredClone,Date,Math};vm.runInNewContext(wrapped,ctx);const {mergeReviewEvents,replayCards,latestEventByCard}=ctx.__api;
-const assert=(ok,msg)=>{if(!ok)throw new Error(msg)};
+
 const base={id:'a',card:{state:0,due:new Date('2026-09-02T10:00:00Z'),last_review:null},reviews:0,lapses:0,learnedAt:null,leech:false};
 const postLegacy={...base,card:{...base.card,state:3,due:new Date('2026-09-02T10:01:00Z'),last_review:new Date('2026-09-02T10:01:00Z')},reviews:1};
 const legacyEvent={eventId:'A1',deviceId:'A',id:'a',at:'2026-09-02T10:01:00Z',rating:'Good',parentEventId:null,baseRecord:structuredClone(postLegacy),eventSchemaVersion:1};
