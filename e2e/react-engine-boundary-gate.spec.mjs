@@ -12,12 +12,8 @@ const waitForBoundary = async (page) => {
 
 async function enterLearning(page) {
   const todayHome = page.locator(".today-home");
-  if (await todayHome.isVisible().catch(() => false)) {
-    await page.locator("[data-testid=today-home-primary]").click();
-    await expect(todayHome).toBeHidden({ timeout: 15000 });
-  } else {
-    await page.locator(".experience-nav .experience-tab").nth(0).click();
-  }
+  await page.locator(".experience-nav .experience-tab").nth(0).click();
+  await expect(todayHome).toBeHidden({ timeout: 15000 });
   await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
 }
 

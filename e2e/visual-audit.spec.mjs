@@ -363,11 +363,9 @@ test('capture a reviewable visual audit across core product surfaces and breakpo
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     if (await page.locator('.today-home').isVisible().catch(() => false)) {
       await capture('18-today-persian-mobile');
-      await page.locator('[data-testid="today-home-primary"]').click();
-      await expect(page.locator('.today-home')).toBeHidden({ timeout: 15_000 });
-    } else {
-      await page.locator('.experience-nav .experience-tab').nth(0).click();
     }
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+    await expect(page.locator('.today-home')).toBeHidden({ timeout: 15_000 });
     await expect(page.locator('#root .learning-card')).toBeVisible({ timeout: 15_000 });
     await page.setViewportSize({ width: 390, height: 844 });
     await capture('19-learning-persian-mobile');

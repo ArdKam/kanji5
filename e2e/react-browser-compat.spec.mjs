@@ -33,12 +33,8 @@ test('browser-compat startup and core learning smoke', async ({ page }, testInfo
     }));
     throw new Error(testInfo.project.name + ' startup did not mount React. diagnostics=' + diagnostics.slice(-24).join(' | ') + ' state=' + JSON.stringify(state) + ' Original=' + String(error));
   }
-  if (await page.locator('.today-home').isVisible().catch(() => false)) {
-    await page.locator('[data-testid="today-home-primary"]').click();
-    await expect(page.locator('.today-home')).toBeHidden({ timeout: 15_000 });
-  } else {
-    await page.locator('.experience-nav .experience-tab').nth(0).click();
-  }
+  await page.locator('.experience-nav .experience-tab').nth(0).click();
+  await expect(page.locator('.today-home')).toBeHidden({ timeout: 15_000 });
   const revealButton = page.locator('#root .learning-card-front .button.wide');
   try {
     await expect(revealButton).toBeVisible({ timeout: 15000 });
