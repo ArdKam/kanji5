@@ -64,14 +64,15 @@ async function startForcedMode(page,mode){
     // evidence, then deterministically select the higher-order exercise.
     const knowledge=core.recordKnowledge(state.readKnowledge(),character,'meaning',true);
     if(!state.writeKnowledge(knowledge))throw new Error('Could not seed prior core-recall evidence');
-    const current=window.__KANJI5_V16_SESSION_AUTH__||{};
-    window.__KANJI5_V16_SESSION_AUTH__=Object.freeze({
-      ...current,
-      nextMode:available=>Array.isArray(available)&&available.includes(mode)?mode:null
-    });
   },{character,mode});
   await page.getByRole('button',{name:'تمرین',exact:true}).click();
   await expect(page.locator('#root .practice-home')).toBeVisible({timeout:5000});
+  // Start the practice session first; then override the authoritative next-mode
+  // selector, matching the established deterministic mode fixtures.
+  await page.evaluate(async mode=>{
+    await import('./v1.6-session-feedback.js');
+    window.__KANJI5_V16_SESSION_AUTH__=Object.freeze({nextMode:()=>mode,consumeMode:()=>{}});
+  },mode);
   await page.getByRole('button',{name:'شروع تمرین',exact:true}).click();
   try{
     await expect(page.locator('#root #exercise')).toBeVisible({timeout:12000});
