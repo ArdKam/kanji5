@@ -349,6 +349,7 @@ function review(which){
   if(state.queue[0]===id)state.queue.shift();else state.queue=state.queue.filter(queued=>queued!==id);
   if((rec.card.state===1||rec.card.state===3)&&!state.queue.includes(id))state.queue.push(id);
   save();
+  if(!IS_LEGACY)window.__KANJI5_V16_SESSION_API__?.recordReview?.(which);
   const hitGoal=!state.goalCelebrated&&state.todayReviewCount>=state.settings.dailyGoal;
   if(hitGoal){state.goalCelebrated=true;toast("🎉 هدف روزانه تکمیل شد!")}else if(IS_LEGACY)toast(which==="Again"?"برمی‌گردد برای مرور نزدیک.":"ثبت شد.");
   next();return true

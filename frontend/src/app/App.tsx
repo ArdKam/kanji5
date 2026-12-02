@@ -55,6 +55,7 @@ import {
   startPracticeExperience,
   startLearningExperience,
   startLearningSession,
+  finishLearningSession,
   startCustomStudy,
   submitExercise,
   saveMnemonic,
@@ -1236,9 +1237,16 @@ function App(){
                   <p className="eyebrow">{topicStudyLabel?learningCopy("topicSessionLabel",language):t("learning",language)}</p>
                   <strong>{topicStudyLabel || learningCopy("recommendedLearning",language)}</strong>
                 </div>
-                <button className="button secondary learning-route-button" type="button" disabled={busy} onClick={()=>setTopicBrowserOpen(true)}>
-                  <UiIcon name="dictionary" size={17}/><span>{learningCopy("learnByTopic",language)}</span>
-                </button>
+                <div className="learning-route-actions">
+                  <button className="button secondary learning-route-button" type="button" disabled={busy} onClick={()=>setTopicBrowserOpen(true)}>
+                    <UiIcon name="dictionary" size={17}/><span>{learningCopy("learnByTopic",language)}</span>
+                  </button>
+                  {snapshot?.session?.status==="active" ? (
+                    <button className="button secondary finish-session-button" type="button" disabled={busy} onClick={()=>void action(finishLearningSession)}>
+                      {t("finishSession",language)}
+                    </button>
+                  ) : null}
+                </div>
               </div> : null}
               {showTodayHome ? (
                 snapshotHydrated && snapshot ? (
@@ -1291,6 +1299,8 @@ function App(){
     <PracticeHome
       language={language}
       busy={busy}
+      hasActiveSession={snapshot?.session?.status==="active"&&snapshot?.session?.experience==="practice"}
+      onFinishSession={async()=>{await action(finishLearningSession);}}
       onStartActiveRecall={async()=>{
         await action(async()=>{
           await startExercise();

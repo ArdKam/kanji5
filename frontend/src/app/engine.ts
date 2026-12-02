@@ -270,6 +270,7 @@ export type Boundary = {
   clearTransient?: () => Promise<boolean>;
   resetProgress?: () => boolean;
   startLearningSession: () => Promise<void>;
+  finishSession: () => Promise<boolean>;
   startLearningExperience: () => Promise<void>;
   startPracticeExperience: () => Promise<void>;
   startExercise: () => Promise<void>;
@@ -335,6 +336,9 @@ export async function getStats(): Promise<NonNullable<Snapshot["stats"]>> {
 
 export async function startLearningSession(): Promise<void> {
   return (await waitForEngine()).startLearningSession();
+}
+export async function finishLearningSession(): Promise<boolean> {
+  return (await waitForEngine()).finishSession();
 }
 export async function startLearningExperience(): Promise<void> {
   return (await waitForEngine()).startLearningExperience();
