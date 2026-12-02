@@ -120,6 +120,8 @@ async function startApp(page, { language = "en", theme = "light" } = {}) {
   }, { language, theme });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+  await page.locator(".experience-nav .experience-tab").nth(0).click();
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
 }
 
 test("visual coverage: onboarding steps, selected states, RTL-sized layouts and system theme", async ({ page }, testInfo) => {

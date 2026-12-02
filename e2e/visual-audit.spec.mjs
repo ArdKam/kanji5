@@ -361,6 +361,7 @@ test('capture a reviewable visual audit across core product surfaces and breakpo
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
     await expect(page.locator('#root .learning-card')).toBeVisible({ timeout: 15_000 });
     await page.setViewportSize({ width: 390, height: 844 });
     await capture('19-learning-persian-mobile');
