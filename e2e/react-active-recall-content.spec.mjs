@@ -52,7 +52,21 @@ async function seedSeenCard(page){
 
 async function startForcedMode(page,mode){
   const character=(await page.locator('#root .learning-card .kanji-display').textContent()).trim();
-  await page.evaluate(({character,mode})=>{window.__KANJI5_V19_RECOVERY_TARGET__={character,mode,contentId:character};},{character,mode});
+  await page.evaluate(({character,mode})=>{
+    const state=window.__KANJI5_STATE__,core=window.__KANJI5_EDU_CORE__;
+    if(!state?.writeKnowledge||!core?.recordKnowledge)throw new Error('Education knowledge APIs are unavailable');
+    const modes=core.getAvailableModes({...state.readSettings()},true);
+    if(!modes.includes(mode))throw new Error('Requested test mode is unavailable: '+mode);
+    // This test covers a previously-practiced kanji. Seed genuine core-recall
+    // evidence, then deterministically select the higher-order exercise.
+    const knowledge=core.recordKnowledge(state.readKnowledge(),character,'meaning',true);
+    if(!state.writeKnowledge(knowledge))throw new Error('Could not seed prior core-recall evidence');
+    const current=window.__KANJI5_V16_SESSION_AUTH__||{};
+    window.__KANJI5_V16_SESSION_AUTH__=Object.freeze({
+      ...current,
+      nextMode:available=>Array.isArray(available)&&available.includes(mode)?mode:null
+    });
+  },{character,mode});
   await page.getByRole('button',{name:'تمرین',exact:true}).click();
   await expect(page.locator('#root .practice-home')).toBeVisible({timeout:5000});
   await page.getByRole('button',{name:'شروع تمرین',exact:true}).click();
