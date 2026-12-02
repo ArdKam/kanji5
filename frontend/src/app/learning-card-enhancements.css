@@ -710,6 +710,7 @@
 }
 /* Short landscape: preserve readable content and touch targets; use the scroll pane rather than shrinking controls. */
 @media (max-height: 460px) and (min-width: 761px) {
+  .learning-card-back .learning-back-page:first-child .learning-back-scroll { padding-top: 6px; }
   .learning-card-back .learning-back-page:first-child .learning-back-overview {
     min-height: 0;
     align-content: start;
