@@ -178,3 +178,36 @@ test("FSRS-only Learning sessions show review counts without invented recall acc
   await expect(page.locator("[data-testid=session-completion-correct]")).toHaveCount(0);
   await expect(page.locator(".session-completion")).not.toContainText("0%");
 });
+
+
+test("an exhausted Learning queue shows an empty state and routes to Practice without launching an exercise", async ({ page }) => {
+  await openReturningHome(page);
+  await page.evaluate(() => {
+    const state = window.__KANJI5_STATE__;
+    const current = state.readAppState();
+    const settings = { ...state.DEFAULTS, ...(current.settings || {}), dailyNew: 1 };
+    const saved = state.saveState({
+      ...current,
+      settings,
+      today: state.todayKey(),
+      todayNew: 1
+    });
+    if (!saved) throw new Error("Could not prepare an exhausted Learning queue fixture");
+  });
+
+  await page.reload();
+  await expect(page.locator(".today-home")).toBeVisible({ timeout: 20000 });
+  await expect(page.locator("[data-testid=today-available-new-count]")).toHaveText("0");
+  await expect(page.locator(".today-home-primary")).toHaveText("Start practice");
+
+  await page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true }).click();
+  await expect(page.locator("[data-testid=learning-queue-empty]")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#root .learning-card")).toHaveCount(0);
+  await expect(page.locator("#exercise")).toHaveCount(0);
+  await expect(page.locator("[data-testid=learning-queue-empty]").getByRole("button", { name: "Go to Active Recall" })).toBeVisible();
+
+  await page.locator("[data-testid=learning-queue-empty]").getByRole("button", { name: "Go to Active Recall" }).click();
+  await expect(page.locator(".practice-home")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("[data-testid=learning-queue-empty]")).toBeHidden();
+  await expect(page.locator("#exercise")).toHaveCount(0);
+});
