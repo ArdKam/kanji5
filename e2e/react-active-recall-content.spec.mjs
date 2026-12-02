@@ -60,23 +60,19 @@ async function startForcedMode(page,mode){
     if(!state?.writeKnowledge||!core?.recordKnowledge)throw new Error('Education knowledge APIs are unavailable after runtime initialization');
     const modes=core.getAvailableModes({...state.readSettings()},true);
     if(!modes.includes(mode))throw new Error('Requested test mode is unavailable: '+mode);
-    // This test covers a previously-practiced kanji. Seed genuine core-recall
-    // evidence, then deterministically select the higher-order exercise.
-    const knowledge=core.recordKnowledge(state.readKnowledge(),character,'meaning',true);
-    if(!state.writeKnowledge(knowledge))throw new Error('Could not seed prior core-recall evidence');
-  },{character,mode});
-  await page.getByRole('button',{name:'تمرین',exact:true}).click();
-  await expect(page.locator('#root .practice-home')).toBeVisible({timeout:5000});
-  // Wrap the bridge entry point so the forced mode is installed after the
-  // boundary starts/resumes Practice and immediately before education selects.
-  await page.evaluate(async mode=>{
-    await import('./v1.6-session-feedback.js');
     const bridge=window.__KANJI5_EDU_BRIDGE__;
     if(!bridge?.start)throw new Error('Education bridge is unavailable');
     const originalStart=bridge.start.bind(bridge);
     window.__KANJI5_EDU_BRIDGE__=Object.freeze({
       ...bridge,
       start:async(...args)=>{
+        // Start the actual practice session first; then seed core recall so the
+        // fresh-item guard sees prior evidence before selecting this mode.
+        await import('./v1.6-session-feedback.js');
+        const knowledge=core.recordKnowledge(state.readKnowledge(),character,'meaning',true);
+        if(!state.writeKnowledge(knowledge))throw new Error('Could not seed prior core-recall evidence');
+        const seeded=Number(state.readKnowledge()?.[character]?.meaning?.attempts)||0;
+        if(seeded<1)throw new Error('Prior core-recall evidence was not persisted');
         const auth=window.__KANJI5_V16_SESSION_AUTH__||{};
         window.__KANJI5_V16_SESSION_AUTH__=Object.freeze({
           ...auth,
@@ -85,7 +81,9 @@ async function startForcedMode(page,mode){
         return originalStart(...args);
       }
     });
-  },mode);
+  },{character,mode});
+  await page.getByRole('button',{name:'تمرین',exact:true}).click();
+  await expect(page.locator('#root .practice-home')).toBeVisible({timeout:5000});
   await page.getByRole('button',{name:'شروع تمرین',exact:true}).click();
   try{
     await expect(page.locator('#root #exercise')).toBeVisible({timeout:12000});
