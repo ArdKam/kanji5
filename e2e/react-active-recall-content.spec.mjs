@@ -52,9 +52,12 @@ async function seedSeenCard(page){
 
 async function startForcedMode(page,mode){
   const character=(await page.locator('#root .learning-card .kanji-display').textContent()).trim();
-  await page.evaluate(({character,mode})=>{
+  await page.evaluate(async({character,mode})=>{
+    const boundary=window.__KANJI5_V19_V2_BOUNDARY__;
+    const ready=await boundary?.ensureEducationRuntime?.();
+    if(!ready)throw new Error('Education runtime could not be initialized');
     const state=window.__KANJI5_STATE__,core=window.__KANJI5_EDU_CORE__;
-    if(!state?.writeKnowledge||!core?.recordKnowledge)throw new Error('Education knowledge APIs are unavailable');
+    if(!state?.writeKnowledge||!core?.recordKnowledge)throw new Error('Education knowledge APIs are unavailable after runtime initialization');
     const modes=core.getAvailableModes({...state.readSettings()},true);
     if(!modes.includes(mode))throw new Error('Requested test mode is unavailable: '+mode);
     // This test covers a previously-practiced kanji. Seed genuine core-recall
