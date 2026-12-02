@@ -104,9 +104,11 @@ export type Snapshot = {
   sessionSummary?: {
     sessionId?: string;
     completionStatus?: string;
+    reviews?: number;
+    recallAttempts?: number;
     attempts?: number;
     correct?: number;
-    accuracy?: number;
+    accuracy?: number | null;
   };
   recentOutcomes?: {
     character?: string;

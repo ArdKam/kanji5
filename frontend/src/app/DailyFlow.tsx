@@ -133,8 +133,12 @@ export function SessionCompletion({
   onDone: () => void;
 }) {
   const attempts = Math.max(0, Number(snapshot.sessionSummary?.attempts) || 0);
+  const recallAttempts = Math.max(0, Number(snapshot.sessionSummary?.recallAttempts) || 0);
+  const reviews = Math.max(0, Number(snapshot.sessionSummary?.reviews) || 0);
   const correct = Math.max(0, Math.min(attempts, Number(snapshot.sessionSummary?.correct) || 0));
-  const accuracy = Math.max(0, Math.min(100, Math.round(Number(snapshot.sessionSummary?.accuracy || 0) * 100)));
+  const accuracyValue = snapshot.sessionSummary?.accuracy;
+  const hasRecallAccuracy = attempts > 0 && typeof accuracyValue === "number" && Number.isFinite(accuracyValue);
+  const accuracy = hasRecallAccuracy ? Math.max(0, Math.min(100, Math.round(accuracyValue * 100))) : 0;
   const dueCount = Math.max(0, Number(snapshot.dailySummary?.dueCount) || 0);
   const availableNewCount = snapshot.dailySummary?.availableNewCount == null
     ? null
@@ -150,14 +154,31 @@ export function SessionCompletion({
       </header>
 
       <div className="session-completion-results" aria-label={t("sessionSummary", language)}>
-        <div className="session-completion-result">
-          <strong data-testid="session-completion-correct">{formatNumber(correct, language)} / {formatNumber(attempts, language)}</strong>
-          <span>{t("sessionCorrect", language)}</span>
-        </div>
-        <div className="session-completion-result">
-          <strong>{formatNumber(accuracy, language)}{language === "en" ? "%" : "٪"}</strong>
-          <span>{t("sessionAccuracy", language)}</span>
-        </div>
+        {reviews > 0 ? (
+          <div className="session-completion-result">
+            <strong data-testid="session-completion-reviews">{formatNumber(reviews, language)}</strong>
+            <span>{t("sessionReviews", language)}</span>
+          </div>
+        ) : null}
+        {attempts > 0 ? (
+          <>
+            <div className="session-completion-result">
+              <strong data-testid="session-completion-correct">{formatNumber(correct, language)} / {formatNumber(attempts, language)}</strong>
+              <span>{t("sessionCorrect", language)}</span>
+            </div>
+            {hasRecallAccuracy ? (
+              <div className="session-completion-result">
+                <strong>{formatNumber(accuracy, language)}{language === "en" ? "%" : "٪"}</strong>
+                <span>{t("sessionAccuracy", language)}</span>
+              </div>
+            ) : null}
+          </>
+        ) : recallAttempts > 0 ? (
+          <div className="session-completion-result">
+            <strong>{formatNumber(recallAttempts, language)}</strong>
+            <span>{t("sessionRecallAttempts", language)}</span>
+          </div>
+        ) : null}
       </div>
 
       <div className="session-completion-actions">

@@ -153,7 +153,9 @@ export function buildLearnerSkillSummary(model){
 
 export function buildSessionSummary(session){
   const source=session&&typeof session==='object'?session:{};const modeResults=source.modeResults||{};let attempts=0,correct=0;for(const mode of MODES){attempts+=Math.max(0,finite(modeResults[mode]?.attempts,0));correct+=Math.max(0,finite(modeResults[mode]?.correct,0))}
-  return Object.freeze({contractVersion:V2_BOUNDARY_VERSION,kind:'session-summary',sessionId:text(source.sessionId,120),attempts,correct,accuracy:attempts?Math.max(0,Math.min(1,correct/attempts)):0,completionStatus:source.status==='active'?'active':'complete'})
+  const reviews=Math.max(0,finite(source.reviews,0));
+  const recallAttempts=Math.max(0,finite(source.recallAttempts,0));
+  return Object.freeze({contractVersion:V2_BOUNDARY_VERSION,kind:'session-summary',sessionId:text(source.sessionId,120),reviews,recallAttempts,attempts,correct,accuracy:attempts?Math.max(0,Math.min(1,correct/attempts)):null,completionStatus:source.status==='active'?'active':'complete'})
 }
 
 export function buildRecentOutcomesViewModel(input=[]){

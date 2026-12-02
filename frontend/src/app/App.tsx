@@ -1141,7 +1141,10 @@ function App(){
   const showTodayHome=todayHomeOpen&&experience==="review";
   const sessionCompletionId=String(snapshot?.sessionSummary?.sessionId||snapshot?.session?.sessionId||"");
   const sessionCompletionAttempts=Math.max(0,Number(snapshot?.sessionSummary?.attempts)||0);
-  const showSessionCompletion=Boolean(!showTodayHome&&!showActiveExercise&&!showDictionary&&!topicStudyLabel&&snapshot?.session?.status!=="active"&&snapshot?.sessionSummary?.completionStatus==="complete"&&sessionCompletionAttempts>0&&sessionCompletionId&&dismissedSessionId!==sessionCompletionId);
+  const sessionCompletionReviews=Math.max(0,Number(snapshot?.sessionSummary?.reviews)||0);
+  const sessionCompletionRecallAttempts=Math.max(0,Number(snapshot?.sessionSummary?.recallAttempts)||0);
+  const hasCompletedSessionWork=sessionCompletionAttempts>0||sessionCompletionReviews>0||sessionCompletionRecallAttempts>0;
+  const showSessionCompletion=Boolean(!showTodayHome&&!showActiveExercise&&!showDictionary&&!topicStudyLabel&&snapshot?.session?.status!=="active"&&snapshot?.sessionSummary?.completionStatus==="complete"&&hasCompletedSessionWork&&sessionCompletionId&&dismissedSessionId!==sessionCompletionId);
   useEffect(()=>{
     if(!headerMenuOpen)return;
     const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
