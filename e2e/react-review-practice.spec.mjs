@@ -8,6 +8,8 @@ async function clean(page){
 }
 async function seedSeenCard(page){
   await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
+  const character=String(await page.locator('#root .learning-card .kanji-display').textContent()||'').trim();
+  if(!character)throw new Error('Could not capture the character before advancing the reviewed card');
   const reviewCount=()=>page.evaluate(()=>{
     const raw=localStorage.getItem('kanji5-v1-reviews');
     const reviews=raw?JSON.parse(raw):[];
@@ -22,6 +24,7 @@ async function seedSeenCard(page){
   // evidence that the card is now eligible for Practice.
   await expect.poll(reviewCount,{timeout:10000,message:'Review was not persisted before entering Practice'}).toBeGreaterThan(before);
   await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
+  return character;
 }
 
 async function forcedTargetCharacter(page){
@@ -58,9 +61,13 @@ test('Learning and Practice are explicit independent presentation experiences',a
   await expect(page.locator('#root .learning-card')).toBeVisible();
 });
  
-async function startForcedExercise(page,mode){
-  const character=(await page.locator('#root .learning-card .kanji-display').textContent()).trim();
+async function startForcedExercise(page,mode,character){
+  if(!character)throw new Error('A previously reviewed character is required for a forced-recovery fixture');
   await page.evaluate(({character,mode})=>{
+    const state=window.__KANJI5_STATE__;
+    const target=state?.readDeck?.().find(item=>item?.character===character);
+    const seenIds=new Set(Object.keys(state?.readAppState?.()?.cards||{}));
+    if(!target||!seenIds.has(target.id))throw new Error('Forced-recovery fixture target is not a previously reviewed card: '+character);
     window.__KANJI5_V19_RECOVERY_TARGET__={character,mode,contentId:character};
   },{character,mode});
   await page.getByRole('button',{name:'تمرین',exact:true}).click();
@@ -119,8 +126,8 @@ test('empty Practice home stays responsive before any card is learned',async({pa
 
 test('Production Recall uses independent typed production as the primary path',async({page})=>{
   await clean(page);
-  await seedSeenCard(page);
-  await startForcedExercise(page,'production');
+  const reviewedCharacter=await seedSeenCard(page);
+  await startForcedExercise(page,'production',reviewedCharacter);
   await expect(page.locator('#root #exercise .production-recall')).toBeVisible({timeout:10000});
   await expect(page.locator('#root #exercise .meaning-stimulus')).toBeVisible();
   await expect(page.locator('#root #exercise .meaning-stimulus strong')).toHaveText(/\S/);
@@ -137,8 +144,8 @@ test('Production Recall uses independent typed production as the primary path',a
 
 test('Production Recall typed answer records independent production evidence',async({page})=>{
   await clean(page);
-  await seedSeenCard(page);
-  await startForcedExercise(page,'production');
+  const reviewedCharacter=await seedSeenCard(page);
+  await startForcedExercise(page,'production',reviewedCharacter);
   const character=await page.evaluate(async()=>String((await window.__KANJI5_V19_V2_BOUNDARY__.snapshot()).exercise?.character||""));
   const input=page.locator('#root #exercise input').first();
   await input.fill(character);
@@ -162,8 +169,8 @@ test('Production Recall typed answer records independent production evidence',as
 
 test('Production Recall known self-grade submits the revealed Kanji and advances',async({page})=>{
   await clean(page);
-  await seedSeenCard(page);
-  await startForcedExercise(page,'production');
+  const reviewedCharacter=await seedSeenCard(page);
+  await startForcedExercise(page,'production',reviewedCharacter);
   await page.getByRole('button',{name:'نمایش پاسخ'}).click();
   await expect.poll(async()=>page.evaluate(async()=>String((await window.__KANJI5_V19_V2_BOUNDARY__.snapshot()).exercise?.character||""))).not.toBe('');
   const character=await page.evaluate(async()=>String((await window.__KANJI5_V19_V2_BOUNDARY__.snapshot()).exercise?.character||""));
@@ -177,8 +184,8 @@ test('Production Recall known self-grade submits the revealed Kanji and advances
 
 test('Production Recall unknown self-grade records unknown and advances once',async({page})=>{
   await clean(page);
-  await seedSeenCard(page);
-  await startForcedExercise(page,'production');
+  const reviewedCharacter=await seedSeenCard(page);
+  await startForcedExercise(page,'production',reviewedCharacter);
   const before=await page.evaluate(async()=>String((await window.__KANJI5_V19_V2_BOUNDARY__.snapshot()).exercise?.contentId||""));
   await page.getByRole('button',{name:'نمایش پاسخ'}).click();
   await expect.poll(async()=>page.evaluate(async()=>String((await window.__KANJI5_V19_V2_BOUNDARY__.snapshot()).exercise?.character||""))).not.toBe('');
@@ -193,10 +200,62 @@ test('Production Recall unknown self-grade records unknown and advances once',as
   await expect(page.locator('#root #exercise .prompt')).toBeVisible();
 });
 
+
+test('Production hint-assisted answer remains assisted in persisted learner evidence after reload',async({page})=>{
+  await clean(page);
+  const reviewedCharacter=await seedSeenCard(page);
+  await startForcedExercise(page,'production',reviewedCharacter);
+  const before=await page.evaluate(async()=>{
+    const snapshot=await window.__KANJI5_V19_V2_BOUNDARY__.snapshot(),character=String(snapshot.exercise?.character||''),knowledge=window.__KANJI5_STATE__.readKnowledge();
+    return {character,attempts:Number(knowledge?.[character]?.production?.attempts||0)};
+  });
+  await page.getByRole('button',{name:'کمک: نمایش گزینه‌ها'}).click();
+  await expect(page.locator('#root #exercise .production-grid')).toBeVisible();
+  await page.locator('#root #exercise .production-grid button').filter({hasText:before.character}).click();
+  await expect.poll(async()=>page.evaluate(character=>{
+    const rows=window.__KANJI5_STATE__.readComponents()?.v19LearnerEvidence?.[character]||[];
+    const last=rows.filter(row=>row.mode==='production').at(-1);
+    return last?{attemptType:last.attemptType,independent:last.independent,hintUsed:last.hintUsed,modality:last.modality}:null;
+  },before.character),{timeout:10000}).toMatchObject({attemptType:'hint_assisted',independent:false,hintUsed:true,modality:'cued_recognition'});
+  const after=await page.evaluate(character=>Number(window.__KANJI5_STATE__.readKnowledge()?.[character]?.production?.attempts||0),before.character);
+  expect(after).toBe(before.attempts);
+  await page.reload();
+  await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
+  const persisted=await page.evaluate(character=>{
+    const rows=window.__KANJI5_STATE__.readComponents()?.v19LearnerEvidence?.[character]||[],last=rows.filter(row=>row.mode==='production').at(-1);
+    return last?{attemptType:last.attemptType,independent:last.independent,hintUsed:last.hintUsed,taskId:last.taskId}:null;
+  },before.character);
+  expect(persisted).toMatchObject({attemptType:'hint_assisted',independent:false,hintUsed:true});
+  const projected=await page.evaluate(async character=>(await window.__KANJI5_V19_LEARNER_MODEL__.project(character)).attributes.production.attempts,before.character);
+  expect(projected).toBe(before.attempts);
+});
+
+test('a failed recovery retry consumes the retry limit instead of resetting it',async({page})=>{
+  await clean(page);
+  const reviewedCharacter=await seedSeenCard(page);
+  await startForcedExercise(page,'reading',reviewedCharacter);
+  const firstInput=page.locator('#root #exercise input').first();
+  await firstInput.fill('zzzzzz');
+  await page.getByRole('button',{name:'بررسی پاسخ'}).click();
+  await expect(page.locator('#root #exercise')).toHaveClass(/exercise-result-wrong/);
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('v19RecoveryState')||'null')?.state)).toBe('pending_retry');
+  const beforeRetry=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('v19RecoveryState')||'null'));
+  await page.getByRole('button',{name:'تکرار همین مهارت',exact:true}).click();
+  await expect(page.locator('#root #exercise input')).toBeVisible({timeout:10000});
+  const afterRetryStart=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('v19RecoveryState')||'null'));
+  expect(afterRetryStart).toMatchObject({state:'retrying',retryCount:1,taskId:beforeRetry.taskId});
+  await page.locator('#root #exercise input').first().fill('zzzzzz');
+  await page.getByRole('button',{name:'بررسی پاسخ'}).click();
+  await expect(page.locator('#root #exercise')).toHaveClass(/exercise-result-wrong/);
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('v19RecoveryState')||'null'))).toMatchObject({state:'failed',retryCount:1,maxRetries:1,taskId:beforeRetry.taskId});
+  const canRetry=await page.evaluate(async()=>await window.__KANJI5_V19_RECOVERY__?.retry?.());
+  expect(canRetry).toBe(false);
+});
+
 test('typed reading answer submits through the grading path and shows feedback',async({page})=>{
   await clean(page);
-  await seedSeenCard(page);
-  await startForcedExercise(page,'reading');
+  const reviewedCharacter=await seedSeenCard(page);
+  await startForcedExercise(page,'reading',reviewedCharacter);
   const input=page.locator('#root #exercise input').first();
   await expect(input).toBeVisible({timeout:10000});
   await input.fill('zzzzzz');

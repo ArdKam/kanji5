@@ -44,15 +44,50 @@ test.beforeEach(async ({ page }) => {
 
 async function seedSeenCard(page){
   await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
+  const character=String(await page.locator('#root .learning-card .kanji-display').textContent()||'').trim();
+  if(!character)throw new Error('Could not capture the character before advancing the reviewed card');
   await page.locator('#root .learning-card .button.wide').click();
   await expect(page.locator('#root .learning-card .rating-good')).toBeVisible({timeout:5000});
   await page.locator('#root .learning-card .rating-good').click();
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kanji5-v1-reviews')||'[]').length),{timeout:10000}).toBeGreaterThan(0);
   await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
+  return character;
 }
 
-async function startForcedMode(page,mode){
-  const character=(await page.locator('#root .learning-card .kanji-display').textContent()).trim();
-  await page.evaluate(({character,mode})=>{window.__KANJI5_V19_RECOVERY_TARGET__={character,mode,contentId:character};},{character,mode});
+async function startForcedMode(page,mode,character){
+  if(!character)throw new Error('A previously reviewed character is required for a forced-mode fixture');
+  await page.evaluate(async({character,mode})=>{
+    const boundary=window.__KANJI5_V19_V2_BOUNDARY__;
+    const ready=await boundary?.ensureEducationRuntime?.();
+    if(!ready)throw new Error('Education runtime could not be initialized');
+    const state=window.__KANJI5_STATE__,core=window.__KANJI5_EDU_CORE__;
+    if(!state?.writeKnowledge||!core?.recordKnowledge)throw new Error('Education knowledge APIs are unavailable after runtime initialization');
+    const target=state.readDeck?.().find(item=>item?.character===character);
+    const seenIds=new Set(Object.keys(state.readAppState?.()?.cards||{}));
+    if(!target||!seenIds.has(target.id))throw new Error('Forced-mode fixture target is not a previously reviewed card: '+character);
+    const modes=core.getAvailableModes({...state.readSettings()},true);
+    if(!modes.includes(mode))throw new Error('Requested test mode is unavailable: '+mode);
+    const bridge=window.__KANJI5_EDU_BRIDGE__;
+    if(!bridge?.start)throw new Error('Education bridge is unavailable');
+    const originalStart=bridge.start.bind(bridge);
+    window.__KANJI5_EDU_BRIDGE__=Object.freeze({
+      ...bridge,
+      start:async(...args)=>{
+        // Seed the same previously reviewed character selected by the education runtime.
+        // This keeps the production fresh-item guard intact while making mode selection deterministic.
+        await import('./v1.6-session-feedback.js');
+        const knowledge=core.recordKnowledge(state.readKnowledge(),character,'meaning',true);
+        if(!state.writeKnowledge(knowledge))throw new Error('Could not seed prior core-recall evidence');
+        const seeded=Number(state.readKnowledge()?.[character]?.meaning?.attempts)||0;
+        if(seeded<1)throw new Error('Prior core-recall evidence was not persisted');
+        // Install the production planner before setting its one-shot test override.
+        await import('./v1.9-adaptive-planner.js');
+        window.__KANJI5_V19_RECOVERY_NEXT_MODE__=mode;
+        window.__KANJI5_V19_RECOVERY_NEXT_MODE_USED__=false;
+        return originalStart(...args);
+      }
+    });
+  },{character,mode});
   await page.getByRole('button',{name:'تمرین',exact:true}).click();
   await expect(page.locator('#root .practice-home')).toBeVisible({timeout:5000});
   await page.getByRole('button',{name:'شروع تمرین',exact:true}).click();
@@ -84,8 +119,8 @@ test('fresh Active Recall starts with core recall rather than higher-order conte
 
 test('unseen vocabulary is introduced before recall and wrong answers support recovery',async({page})=>{
   await clean(page);
-  await seedSeenCard(page);
-  const character=await startForcedMode(page,'vocabulary');
+  const character=await seedSeenCard(page);
+  await startForcedMode(page,'vocabulary',character);
   const intro=await page.evaluate(async()=>await window.__KANJI5_V19_V2_BOUNDARY__.snapshot());
   expect(intro.exercise.mode).toBe('vocabulary');
   expect(intro.exercise.contentStage).toBe('introduction');
@@ -133,8 +168,8 @@ test('unseen vocabulary is introduced before recall and wrong answers support re
 
 test('unseen context is introduced as content exposure, not a recall failure',async({page})=>{
   await clean(page);
-  await seedSeenCard(page);
-  await startForcedMode(page,'context');
+  const character=await seedSeenCard(page);
+  await startForcedMode(page,'context',character);
   const snapshot=await page.evaluate(async()=>await window.__KANJI5_V19_V2_BOUNDARY__.snapshot());
   expect(snapshot.exercise.mode).toBe('context');
   expect(snapshot.exercise.contentStage).toBe('introduction');
