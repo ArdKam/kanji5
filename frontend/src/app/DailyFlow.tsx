@@ -29,6 +29,7 @@ export function TodayHome({
   )));
   const hasActiveWork = Boolean(
     snapshot.learning?.active ||
+    snapshot.session?.resumed === true ||
     (snapshot.session?.status === "active" && Number(snapshot.session.completionFraction) > 0),
   );
   const recommendation = hasActiveWork ? "resume" : dueCount + newCount > 0 ? "learning" : "practice";

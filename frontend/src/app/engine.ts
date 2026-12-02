@@ -45,6 +45,7 @@ export type Snapshot = {
     sessionId?: string;
     experience?: string;
     status?: string;
+    resumed?: boolean;
     completionFraction?: number;
     plannedTotal?: number;
     remainingTotal?: number;

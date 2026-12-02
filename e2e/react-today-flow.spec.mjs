@@ -18,6 +18,8 @@ test("returning learners see the Today orientation before entering a study sessi
   await expect(page.locator(".today-home-header")).toContainText("Your study plan");
   await expect(page.locator(".today-home-workload")).toBeVisible();
   await expect(page.locator(".today-home-goal")).toBeVisible();
+  await expect(page.locator(".today-home-primary")).toBeVisible();
+  await expect(page.locator(".today-home")).not.toContainText("No session");
   await expect(page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true })).toHaveAttribute("aria-current", "page");
 
   await page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true }).click();
@@ -27,6 +29,9 @@ test("returning learners see the Today orientation before entering a study sessi
 
 test("completed sessions show a defensible summary and an explicit stop option", async ({ page }) => {
   await openReturningHome(page);
+  await page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true }).click();
+  await expect(page.locator(".today-home")).toBeHidden();
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
   await expect.poll(async () => page.evaluate(() => {
     const session = window.__KANJI5_V16_SESSION_API__?.getSession?.();
     return Boolean(session?.started && window.__KANJI5_V16_SESSION_API__?.finish);
@@ -36,6 +41,7 @@ test("completed sessions show a defensible summary and an explicit stop option",
     const api = window.__KANJI5_V16_SESSION_API__;
     const finished = api?.finish?.();
     if (!finished?.sessionId) throw new Error("The active session could not be finished");
+    await new Promise(resolve => window.setTimeout(resolve, 100));
 
     const state = window.__KANJI5_STATE__;
     const history = state?.readSessionHistory?.();
