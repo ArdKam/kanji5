@@ -44,6 +44,7 @@ export function TodayHome({
     : recommendation === "learning"
       ? t("todayStartLearningHint", language)
       : t("todayStartPracticeHint", language);
+  const resumePractice = hasActiveWork && snapshot.session?.experience === "practice";
   const primaryLabel = recommendation === "resume"
     ? t("todayPrimaryResume", language)
     : recommendation === "learning"
@@ -69,7 +70,7 @@ export function TodayHome({
           type="button"
           data-testid="today-home-primary"
           disabled={busy}
-          onClick={recommendation === "practice" ? onStartPractice : onStartLearning}
+          onClick={recommendation === "practice" || resumePractice ? onStartPractice : onStartLearning}
         >
           {primaryLabel}
         </button>
@@ -105,7 +106,7 @@ export function TodayHome({
         </div>
       </section>
 
-      {recommendation !== "practice" ? (
+      {recommendation !== "practice" && !resumePractice ? (
         <div className="today-home-secondary">
           <button className="button secondary" type="button" disabled={busy} onClick={onStartPractice}>
             {t("sessionContinuePractice", language)}
