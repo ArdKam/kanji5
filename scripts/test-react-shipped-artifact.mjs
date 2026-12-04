@@ -42,11 +42,13 @@ console.log("Shipped React JS contains a valid VocabularyExamples character refe
 if(/data-kanji5-account-injected/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_CONTAINS_EMBEDDED_FALLBACK_PATCH");
 console.log("Shipped React JS parses as valid JavaScript.");
 
-if(!/learning-back-scroll/.test(reactJs)||!/scrollTo/.test(reactJs)||!/smooth/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_LEARNING_SCROLL_BEHAVIOR");
-console.log("Shipped React JS contains learning-card scroll behavior.");
-if(/\\.learning-card\\[data-card-density=dense\\] \\.learning-back-overview\\{[^}]*grid-template-columns:minmax\\(0,1fr\\) minmax\\(0,1fr\\)/.test(css)) throw new Error("SHIPPED_REACT_CSS_CONTAINS_DENSE_TWO_COLUMN_BACK_LAYOUT");
-if(!/\.learning-card-back \.learning-back-overview/.test(css)||!/\.learning-card-back \.learning-back-tools/.test(css)) throw new Error("SHIPPED_REACT_CSS_MISSING_ONE_COLUMN_BACK_LAYOUT_GUARD");
-console.log("Shipped React CSS contains the learning-card single-column guard.");
+if(!/learning-answer-layout/.test(reactJs)||!/learning-answer-dictionary-link/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SIMPLIFIED_LEARNING_ANSWER_SURFACE");
+if(!/overflow-y:auto/.test(reactJs)||!/overscroll-behavior:contain/.test(reactJs)||!/scrollIntoView/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_LEARNING_ANSWER_SCROLL_BEHAVIOR");
+console.log("Shipped React JS contains the simplified scrollable Learning answer surface.");
+if(/\\.learning-card\\[data-card-density=dense\\] \\\\.learning-answer-layout\\{[^}]*grid-template-columns:minmax\\\\(0,1fr\\\\) minmax\\\\(0,1fr\\\\)/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_CONTAINS_DENSE_TWO_COLUMN_ANSWER_LAYOUT");
+if(!/learning-answer-layout/.test(reactJs)||!/learning-back-footer/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SINGLE_SURFACE_REVIEW_LAYOUT");
+console.log("Shipped React JS contains the single-surface Learning answer and review footer.");
+
 const reactEntry=fs.readFileSync("react-entry.js","utf8");
 if(!/function showReactBootFailure/.test(reactEntry) || !/required application file could not be loaded/.test(reactEntry) || !/removeAttribute\('aria-hidden'\)/.test(reactEntry)) throw new Error("REACT_ENTRY_MISSING_ACTIONABLE_BOOT_FAILURE");
 if(!/function scheduleAccountFallback/.test(reactEntry)) throw new Error("REACT_ENTRY_MISSING_ACCOUNT_FALLBACK");

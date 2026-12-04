@@ -146,9 +146,9 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
           {suggestions.map((prepared, index) => {
             const text = language === "fa" ? prepared.fa : prepared.en;
             return (
-              <article className="prepared-mnemonic-item" key={item.character + "-" + index}>
+              <article className="prepared-mnemonic-item" key={item.character + "-" + index} data-mnemonic-source={prepared.source}>
                 <p>{text}</p>
-                <span className="prepared-mnemonic-scaffold-label">{prepared.source === "curated" ? (language === "fa" ? "منتخب" : "Curated") : t("preparedMnemonicScaffold", language)}</span>
+                <span className="prepared-mnemonic-scaffold-label">{prepared.source === "curated" ? t("preparedMnemonicCurated", language) : (language === "fa" ? "یادسپار تولیدشده" : "Generated mnemonic")}</span>
               </article>
             );
           })}
