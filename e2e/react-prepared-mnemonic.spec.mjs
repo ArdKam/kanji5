@@ -30,7 +30,7 @@ test("prepared mnemonics and memory bridges are available in the Dictionary", as
   const preparedText=panel.locator(".prepared-mnemonic-item p").first();
   const preparedEmpty=panel.locator(".prepared-mnemonic-empty");
   await expect.poll(async()=>await preparedText.count()+await preparedEmpty.count()).toBeGreaterThan(0);
-  if(await preparedText.count()) await expect(preparedText).toHaveText(/\\S+/);
+  if(await preparedText.count()) await expect(preparedText).toHaveText(/\S+/);
   const editor=panel.locator(".dictionary-personal-mnemonic-input");
   await expect(editor).toBeVisible();
   const copyCurated=panel.getByRole("button",{name:"Copy curated story",exact:true});
