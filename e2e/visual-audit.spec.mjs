@@ -208,6 +208,10 @@ test('capture a reviewable visual audit across core product surfaces and breakpo
     await onboarding.getByRole('button', { name: 'Skip setup', exact: true }).click();
     await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('#root .learning-card')).toBeVisible({ timeout: 15_000 });
+    await expect.poll(
+      () => page.evaluate(() => Boolean(window.__KANJI5_V16_SESSION_API__?.getSession?.().started)),
+      { timeout: 10_000, message: 'FIRST_LEARNING_SESSION_NOT_STARTED' },
+    ).toBe(true);
     await capture('05-learning-first-session-desktop');
     await captureScrolled('05-learning-first-session-desktop', { scope: 'page', ratio: 1 });
 
