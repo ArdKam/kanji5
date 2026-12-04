@@ -45,6 +45,7 @@ assert(dictionaryPage.includes("<MnemonicSupportPanel"), "Dictionary Mnemonic mu
 assert(dictionaryPage.includes("getMnemonicHintStage(activeHintContext)"), "Dictionary Mnemonic must preserve learner-state adaptive hint stages");
 assert(dictionaryPage.includes("getMnemonicHintFocus(activeHintContext)"), "Dictionary Mnemonic must preserve adaptive meaning/reading focus");
 assert(dictionaryPage.includes("mnemonicHintPlan.preparedMode"), "Prepared mnemonics must retain expanded/collapsed/hidden adaptive presentation");
+assert(dictionaryPage.includes('t("makeMnemonicYourOwn", language)'), "Generated mnemonic action must copy into the editor rather than implying it was saved");
 assert(dictionaryPage.includes("getVocabulary(item.character)"), "Vocabulary bridges must be populated from the existing kanji vocabulary source");
 assert(dictionaryPage.includes("getMnemonic(item.character)"), "Saved personal mnemonics must continue loading from existing persistence");
 assert(dictionaryPage.includes("saveMnemonic(item.character, next)"), "Saved personal mnemonics must continue using the existing persistence API");

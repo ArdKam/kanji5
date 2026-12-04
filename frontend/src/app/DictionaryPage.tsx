@@ -124,7 +124,7 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
   const isPreparedAlreadySaved = Boolean(preparedText && personalMnemonic === preparedText);
   const usePreparedAction = suggestion?.source === "curated"
     ? <button className="button secondary" type="button" onClick={() => { onDraftChange(curatedText); setStatus(""); }} disabled={mnemonicBusy}>{language === "fa" ? "کپی داستان منتخب" : "Copy curated story"}</button>
-    : <button className="button secondary" type="button" onClick={() => { onDraftChange(preparedText); setStatus(""); }} disabled={mnemonicBusy}>{language === "fa" ? "انتقال به یادسپار شخصی" : "Use as personal mnemonic"}</button>;
+    : <button className="button secondary" type="button" onClick={() => { onDraftChange(preparedText); setStatus(""); }} disabled={mnemonicBusy}>{t("makeMnemonicYourOwn", language)}</button>;
 
 
   const savePersonalMnemonic = async () => {
