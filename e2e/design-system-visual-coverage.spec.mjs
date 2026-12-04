@@ -63,7 +63,7 @@ async function createCapture(page, testInfo) {
         .map(element => element.textContent?.trim() ?? "");
       const activeView = dictionary?.querySelector(".dictionary-view-button[aria-pressed='true'] .dictionary-view-label")?.textContent?.trim() ?? null;
       const card = document.querySelector(".learning-card");
-      const activeBackPage = card?.querySelector(".learning-back-page.active");
+      const activeBackPage = card?.querySelector(".learning-answer-layout");
       const dictionaryContent = document.querySelector(".dictionary-card-content");
       return {
         title: document.title,
@@ -76,7 +76,7 @@ async function createCapture(page, testInfo) {
         bodyBackground: getComputedStyle(document.body).backgroundColor,
         visibleDialogs: dialog,
         learningCardRevealed: Boolean(card?.classList.contains("is-revealed")),
-        activeLearningPage: activeBackPage?.getAttribute("aria-label") || null,
+        activeLearningPage: card?.classList.contains("is-revealed") && activeBackPage ? "single-surface" : null,
         activeDictionarySection: dictionaryContent?.getAttribute("data-active-section") || null,
         dictionaryControls: dictionary ? {
           bounds: bounds(dictionaryControls),
@@ -237,50 +237,7 @@ test("visual coverage: onboarding steps, selected states, RTL-sized layouts and 
   expect(audit.report.pageErrors, "Uncaught browser errors during onboarding visual coverage").toEqual([]);
 });
 
-test("visual coverage: learning-card back pages in light theme", async ({ page }, testInfo) => {
-  test.setTimeout(120000);
-  const audit = await createCapture(page, testInfo);
-  try {
-    await startApp(page, { language: "en", theme: "light" });
-    const card = page.locator("#root .learning-card");
-    await expect(card).toBeVisible({ timeout: 15000 });
-    await expect.poll(() => page.locator("style[data-rinemi-learning-card-styles]").count()).toBe(1);
-    const revealButton = page.getByRole("button", {
-      name: /(Reveal meaning & readings|Show (answer|kanji information)|نمایش (پاسخ|اطلاعات کانجی|معنی و خوانش‌ها))/,
-    });
-    await expect(revealButton).toBeVisible();
-    await revealButton.click();
-    await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
-    const shortcuts = card.locator(".learning-back-page-shortcut");
-    await expect(shortcuts).toHaveCount(4);
-    const sectionNames = ["meaning-structure", "vocabulary-examples", "personal-mnemonic", "stroke-order"];
-
-    for (let index = 0; index < sectionNames.length; index += 1) {
-      if (index > 0) {
-        await shortcuts.nth(index).click();
-        await expect(card.locator(".learning-back-page").nth(index)).toHaveClass(/active/);
-      }
-      await audit.capture("learning-back-" + sectionNames[index] + "-desktop-light");
-    }
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (let index = 0; index < sectionNames.length; index += 1) {
-      await shortcuts.nth(index).click();
-      await expect(card.locator(".learning-back-page").nth(index)).toHaveClass(/active/);
-      await audit.capture("learning-back-" + sectionNames[index] + "-mobile-light");
-    }
-
-    await page.setViewportSize({ width: 320, height: 740 });
-    await shortcuts.nth(0).click();
-    await expect(card.locator(".learning-back-page").nth(0)).toHaveClass(/active/);
-    await audit.capture("learning-back-meaning-structure-320px-light");
-  } finally {
-    await audit.persist();
-  }
-  expect(audit.report.pageErrors, "Uncaught browser errors during light learning-card visual coverage").toEqual([]);
-});
-
-test("visual coverage: learning-card faces, inner pages, rating feedback, themes and breakpoints", async ({ page }, testInfo) => {
+test("visual coverage: single-surface Learning back and Dictionary detail destinations", async ({ page }, testInfo) => {
   test.setTimeout(180000);
   const audit = await createCapture(page, testInfo);
   try {
@@ -288,207 +245,86 @@ test("visual coverage: learning-card faces, inner pages, rating feedback, themes
     const card = page.locator("#root .learning-card");
     await expect(card).toBeVisible({ timeout: 15000 });
     await expect.poll(() => page.locator("style[data-rinemi-learning-card-styles]").count()).toBe(1);
-    await audit.capture("learning-front-desktop-light");
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await audit.capture("learning-front-tablet-light");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await audit.capture("learning-front-mobile-light");
-    await page.setViewportSize({ width: 320, height: 740 });
-    await audit.capture("learning-front-320px-light");
+    await card.locator(".learning-card-front .button.primary.wide").click();
+    await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
+    await expect(card.locator(".learning-answer-layout")).toBeVisible();
+    await audit.capture("learning-back-single-surface-desktop-light");
+
+    for (const viewport of [
+      { width: 390, height: 844, label: "mobile-light" },
+      { width: 320, height: 740, label: "320px-light" },
+      { width: 844, height: 390, label: "landscape-light" },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await expect(card.locator(".learning-answer-layout")).toBeVisible();
+      await audit.capture("learning-back-single-surface-" + viewport.label);
+    }
+
+    await page.locator(".learning-answer-dictionary-link").click();
+    const detail = page.locator(".dictionary-card-dialog:visible");
+    await expect(detail).toBeVisible({ timeout: 20000 });
+    await expect(detail.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
+    await audit.capture("dictionary-detail-overview-from-learning");
+    for (const section of [
+      { label: "Structure", panel: "#dictionary-section-panel-structure" },
+      { label: "Writing", panel: "#dictionary-section-panel-writing" },
+      { label: "Words", panel: "#dictionary-section-panel-vocabulary" },
+      { label: "Mnemonic", panel: "#dictionary-section-panel-mnemonic" },
+    ]) {
+      await detail.getByRole("tab", { name: section.label, exact: true }).click();
+      await expect(detail.locator(section.panel)).toBeVisible();
+      await audit.capture("dictionary-detail-" + section.label.toLowerCase() + "-from-learning");
+    }
+  } finally {
+    await audit.persist();
+  }
+  expect(audit.report.pageErrors, "Uncaught browser errors during simplified Learning/Dictionary visual coverage").toEqual([]);
+});
+
+test("visual coverage: simplified Learning back across themes, breakpoints and rating feedback", async ({ page }, testInfo) => {
+  test.setTimeout(180000);
+  const audit = await createCapture(page, testInfo);
+  try {
+    await startApp(page, { language: "fa", theme: "light" });
+    const card = page.locator("#root .learning-card");
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await audit.capture("learning-front-mobile-persian-light");
     await page.setViewportSize({ width: 1440, height: 960 });
 
     await page.getByRole("button", { name: "More", exact: true }).click();
     const menu = page.locator("#header-tools-menu");
     await expect(menu).toBeVisible();
-    await audit.capture("learning-header-menu-open-light");
     await menu.getByRole("button", { name: "Dark", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await audit.capture("learning-header-menu-open-dark");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
+    await audit.capture("learning-front-desktop-persian-dark");
 
-    await audit.capture("learning-front-desktop-dark");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await audit.capture("learning-front-mobile-dark");
-    await page.setViewportSize({ width: 320, height: 740 });
-    await audit.capture("learning-front-320px-dark");
-    await page.setViewportSize({ width: 1440, height: 960 });
-
-    const revealButton = page.getByRole("button", {
-      name: /(Reveal meaning & readings|Show (answer|kanji information)|نمایش (پاسخ|اطلاعات کانجی|معنی و خوانش‌ها))/,
-    });
-    await expect(revealButton).toBeVisible();
-    await revealButton.click();
+    await card.locator(".learning-card-front .button.primary.wide").click();
     await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
-    const shortcuts = card.locator(".learning-back-page-shortcut");
-    await expect(shortcuts).toHaveCount(4);
-    const sectionNames = [
-      "meaning-structure",
-      "vocabulary-examples",
-      "personal-mnemonic",
-      "stroke-order",
-    ];
-    for (let index = 0; index < sectionNames.length; index += 1) {
-      if (index > 0) {
-        await shortcuts.nth(index).click();
-        await expect(card.locator(".learning-back-page").nth(index)).toHaveClass(/active/);
-      }
-      await audit.capture("learning-back-" + sectionNames[index] + "-desktop-dark");
+    await expect(card.locator(".learning-answer-layout")).toBeVisible();
+    await audit.capture("learning-back-single-surface-desktop-persian-dark");
+
+    for (const viewport of [
+      { width: 390, height: 844, label: "mobile-390" },
+      { width: 360, height: 640, label: "mobile-360" },
+      { width: 320, height: 740, label: "mobile-320" },
+      { width: 844, height: 390, label: "landscape" },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await expect(card.locator(".learning-answer-layout")).toBeVisible();
+      await expect(card.locator(".learning-back-footer .rating-grid")).toBeVisible();
+      await audit.capture("learning-back-single-surface-" + viewport.label + "-persian-dark");
     }
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (let index = 0; index < sectionNames.length; index += 1) {
-      await shortcuts.nth(index).click();
-      await expect(card.locator(".learning-back-page").nth(index)).toHaveClass(/active/);
-      await audit.capture("learning-back-" + sectionNames[index] + "-mobile-dark");
-    }
-    await page.setViewportSize({ width: 320, height: 740 });
-    await shortcuts.nth(0).click();
-    await expect(card.locator(".learning-back-page").nth(0)).toHaveClass(/active/);
-    await audit.capture("learning-back-meaning-structure-320px-dark");
-
-    // Short landscape is a distinct constraint: verify the last structure action
-    // can be reached by scrolling the meaning page instead of being clipped.
-    await page.setViewportSize({ width: 844, height: 390 });
-    await shortcuts.nth(0).click();
-    await expect(card.locator(".learning-back-page").nth(0)).toHaveClass(/active/);
-    await card.evaluate(el => el.scrollIntoView({ block: "start", inline: "nearest" }));
-    const cardBounds = await card.evaluate(el => {
-      const rect = el.getBoundingClientRect();
-      const style = getComputedStyle(el);
-      const nav = document.querySelector(".experience-nav");
-      const navTop = nav instanceof HTMLElement ? nav.getBoundingClientRect().top : window.innerHeight;
-      return {
-        top: rect.top, bottom: rect.bottom, height: rect.height,
-        cssHeight: style.height, cssMinHeight: style.minHeight,
-        shortViewportMedia: matchMedia("(max-height: 460px)").matches,
-        viewportHeight: window.innerHeight, navTop
-      };
-    });
-    expect(cardBounds.shortViewportMedia).toBe(true);
-    expect(parseFloat(cardBounds.cssHeight)).toBeLessThanOrEqual(cardBounds.navTop - 1);
-    expect(parseFloat(cardBounds.cssMinHeight)).toBeLessThanOrEqual(cardBounds.navTop - 1);
-    expect(cardBounds.top).toBeGreaterThanOrEqual(-1);
-    expect(cardBounds.bottom).toBeLessThanOrEqual(cardBounds.viewportHeight + 1);
-    expect(cardBounds.bottom).toBeLessThanOrEqual(cardBounds.navTop - 1);
-    const meaningScroll = card.locator(".learning-back-page.active .learning-back-scroll");
-    const structureAction = card.locator(".learning-back-page.active .kanji-structure-preview-action");
-    const scrollMetrics = await meaningScroll.evaluate((el) => {
-      const action = el.querySelector(".kanji-structure-preview-action");
-      if (!(action instanceof HTMLElement)) throw new Error("Meaning page structure action is missing");
-      return {
-        overflowY: getComputedStyle(el).overflowY,
-        scrollHeight: el.scrollHeight,
-        clientHeight: el.clientHeight,
-      };
-    });
-    expect(scrollMetrics.overflowY).toBe("auto");
-    expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight);
-    await meaningScroll.evaluate((el) => { el.scrollTop = 0; });
-    await audit.capture("learning-back-meaning-structure-short-landscape-dark");
-    const scrolledMetrics = await meaningScroll.evaluate((el) => {
-      const action = el.querySelector(".kanji-structure-preview-action");
-      if (!(action instanceof HTMLElement)) throw new Error("Meaning page structure action is missing after scroll");
-      el.scrollTop = el.scrollHeight;
-      const viewport = el.getBoundingClientRect();
-      const target = action.getBoundingClientRect();
-      return {
-        scrollTop: el.scrollTop,
-        targetTop: target.top,
-        targetBottom: target.bottom,
-        viewportTop: viewport.top,
-        viewportBottom: viewport.bottom,
-      };
-    });
-    expect(scrolledMetrics.scrollTop).toBeGreaterThan(0);
-    expect(scrolledMetrics.targetTop).toBeGreaterThanOrEqual(scrolledMetrics.viewportTop - 1);
-    expect(scrolledMetrics.targetBottom).toBeLessThanOrEqual(scrolledMetrics.viewportBottom + 1);
-    await expect(structureAction).toBeVisible();
-    await audit.capture("learning-back-meaning-structure-short-landscape-dark-scrolled");
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "More", exact: true }).click();
-    const rtlMenu = page.locator("#header-tools-menu");
-    await expect(rtlMenu).toBeVisible();
-    await rtlMenu.getByRole("button", { name: "فارسی", exact: true }).click();
-    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await audit.capture("learning-header-menu-open-dark-persian");
-    await page.keyboard.press("Escape");
-    await expect(rtlMenu).toBeHidden();
-    for (let index = 0; index < sectionNames.length; index += 1) {
-      await shortcuts.nth(index).click();
-      await expect(card.locator(".learning-back-page").nth(index)).toHaveClass(/active/);
-      await audit.capture("learning-back-" + sectionNames[index] + "-mobile-dark-persian");
-    }
-    await page.setViewportSize({ width: 320, height: 740 });
-    await shortcuts.nth(0).click();
-    await expect(card.locator(".learning-back-page").nth(0)).toHaveClass(/active/);
-    await audit.capture("learning-back-meaning-structure-320px-dark-persian");
-    await page.setViewportSize({ width: 390, height: 844 });
-
-    await page.setViewportSize({ width: 844, height: 390 });
-    await shortcuts.nth(0).click();
-    await expect(card.locator(".learning-back-page").nth(0)).toHaveClass(/active/);
-    await card.evaluate(el => el.scrollIntoView({ block: "start", inline: "nearest" }));
-    const persianCardBounds = await card.evaluate(el => {
-      const rect = el.getBoundingClientRect();
-      const style = getComputedStyle(el);
-      const nav = document.querySelector(".experience-nav");
-      const navTop = nav instanceof HTMLElement ? nav.getBoundingClientRect().top : window.innerHeight;
-      return {
-        top: rect.top, bottom: rect.bottom, height: rect.height,
-        cssHeight: style.height, cssMinHeight: style.minHeight,
-        shortViewportMedia: matchMedia("(max-height: 460px)").matches,
-        viewportHeight: window.innerHeight, navTop
-      };
-    });
-    expect(persianCardBounds.shortViewportMedia).toBe(true);
-    expect(parseFloat(persianCardBounds.cssHeight)).toBeLessThanOrEqual(persianCardBounds.navTop - 1);
-    expect(parseFloat(persianCardBounds.cssMinHeight)).toBeLessThanOrEqual(persianCardBounds.navTop - 1);
-    expect(persianCardBounds.top).toBeGreaterThanOrEqual(-1);
-    expect(persianCardBounds.bottom).toBeLessThanOrEqual(persianCardBounds.viewportHeight + 1);
-    expect(persianCardBounds.bottom).toBeLessThanOrEqual(persianCardBounds.navTop - 1);
-    const persianMeaningScroll = card.locator(".learning-back-page.active .learning-back-scroll");
-    const persianStructureAction = card.locator(".learning-back-page.active .kanji-structure-preview-action");
-    const persianScrollMetrics = await persianMeaningScroll.evaluate((el) => ({
-      overflowY: getComputedStyle(el).overflowY,
-      scrollHeight: el.scrollHeight,
-      clientHeight: el.clientHeight,
-    }));
-    expect(persianScrollMetrics.overflowY).toBe("auto");
-    expect(persianScrollMetrics.scrollHeight).toBeGreaterThan(persianScrollMetrics.clientHeight);
-    await persianMeaningScroll.evaluate((el) => { el.scrollTop = 0; });
-    await audit.capture("learning-back-meaning-structure-short-landscape-dark-persian");
-    const persianScrolledMetrics = await persianMeaningScroll.evaluate((el) => {
-      const action = el.querySelector(".kanji-structure-preview-action");
-      if (!(action instanceof HTMLElement)) throw new Error("Persian meaning page structure action is missing");
-      el.scrollTop = el.scrollHeight;
-      const viewport = el.getBoundingClientRect();
-      const target = action.getBoundingClientRect();
-      return {
-        scrollTop: el.scrollTop,
-        targetTop: target.top,
-        targetBottom: target.bottom,
-        viewportTop: viewport.top,
-        viewportBottom: viewport.bottom,
-      };
-    });
-    expect(persianScrolledMetrics.scrollTop).toBeGreaterThan(0);
-    expect(persianScrolledMetrics.targetTop).toBeGreaterThanOrEqual(persianScrolledMetrics.viewportTop - 1);
-    expect(persianScrolledMetrics.targetBottom).toBeLessThanOrEqual(persianScrolledMetrics.viewportBottom + 1);
-    await expect(persianStructureAction).toBeVisible();
-    await audit.capture("learning-back-meaning-structure-short-landscape-dark-persian-scrolled");
-    await page.setViewportSize({ width: 390, height: 844 });
-
-    const rating = card.locator(".rating-grid button").nth(2);
-    await expect(rating).toBeVisible();
-    await rating.click();
-    const feedback = page.locator(".session-feedback");
-    await expect(feedback).toBeVisible({ timeout: 10000 });
-    await audit.capture("learning-rating-feedback-mobile-dark-persian");
+    await card.locator(".learning-back-footer .rating-good").click();
+    await expect(page.locator(".session-feedback")).toBeVisible({ timeout: 10000 });
+    await audit.capture("learning-rating-feedback-persian-dark");
   } finally {
     await audit.persist();
   }
-  expect(audit.report.pageErrors, "Uncaught browser errors during learning visual coverage").toEqual([]);
+  expect(audit.report.pageErrors, "Uncaught browser errors during simplified Learning visual coverage").toEqual([]);
 });
 
 test("visual coverage: dictionary filters, empty results, detail tabs, dark mode and narrow layouts", async ({ page }, testInfo) => {
