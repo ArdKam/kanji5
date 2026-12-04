@@ -8,8 +8,16 @@ async function clean(page){
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
 }
+async function enterLearning(page){
+  const todayHome=page.locator('.today-home');
+  if(await todayHome.isVisible().catch(()=>false)){
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
+}
 async function seedSeenCard(page){
-  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
+  await enterLearning(page);
   await page.locator('#root .learning-card .button.wide').click();
   await expect(page.locator('#root .learning-card .rating-good')).toBeVisible({timeout:5000});
   await page.locator('#root .learning-card .rating-good').click();
@@ -36,14 +44,18 @@ test('first-open onboarding runs as a dedicated resumable entry flow',async({pag
   await expect(onboarding.getByRole('heading',{name:'حساب اختیاری است'})).toBeVisible();
   await onboarding.getByRole('button',{name:'ادامه به‌عنوان مهمان',exact:true}).click();
   await expect(onboarding).toHaveCount(0);
-  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
+  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
   await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('kanji5-onboarding-v2'))).toBe('complete');
+  await enterLearning(page);
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:15000});
+  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
   await expect(page.locator('[data-testid="onboarding-flow"]')).toHaveCount(0);
 });
 test('React is the sole default presentation renderer',async({page})=>{
   await clean(page);
+  await expect(page.locator('.today-home')).toBeVisible({timeout:10000});
+  await enterLearning(page);
   await expect(page.locator('#root .daily-summary')).toBeVisible({timeout:10000});
   await expect(page.locator('#root .learning-card-front .badge').filter({hasText:'جدید'})).toBeVisible({timeout:10000});
   await expect(page.locator('#root .learning-card-front .hint')).toHaveCount(0);
@@ -55,6 +67,7 @@ test('React is the sole default presentation renderer',async({page})=>{
 
 test('React learning and review actions stay behind the authoritative boundary',async({page})=>{
   await clean(page);
+  await enterLearning(page);
   const kanji=page.locator('#root .kanji-display');
   await expect(kanji).toHaveText(/\S/);
   await page.getByRole('button',{name:/نمایش (پاسخ|اطلاعات کانجی|معنی و خوانش‌ها)/}).dispatchEvent('click');
@@ -112,7 +125,8 @@ test('React presentation can switch language from More Menu and keep Settings fo
 test('English learning rating buttons use a stable hardest-to-easiest order',async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem('kanji5-ui-language','en');localStorage.setItem('kanji5-onboarding-v2','complete')});
   await page.goto('/');
-  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
+  await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
+  await enterLearning(page);
   await page.getByRole('button',{name:'Reveal meaning & readings',exact:true}).click();
   await expect(page.locator('.rating-grid')).toBeVisible({timeout:10000});
   const ratingOrder = await page.locator('.rating-grid .rating').evaluateAll(buttons =>
