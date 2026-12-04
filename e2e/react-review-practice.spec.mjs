@@ -6,8 +6,17 @@ async function clean(page){
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
 }
+async function enterLearning(page){
+  const todayHome=page.locator('.today-home');
+  if(await todayHome.isVisible().catch(()=>false)){
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
+}
+
 async function seedSeenCard(page){
-  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
+  await enterLearning(page);
   const character=String(await page.locator('#root .learning-card .kanji-display').textContent()||'').trim();
   if(!character)throw new Error('Could not capture the character before advancing the reviewed card');
   const reviewCount=()=>page.evaluate(()=>{
@@ -36,6 +45,8 @@ async function forcedTargetCharacter(page){
 
 test('Learning and Practice are explicit independent presentation experiences',async({page})=>{
   await clean(page);
+  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
+  await enterLearning(page);
   const review=page.getByRole('button',{name:'یادگیری',exact:true});
   const practice=page.getByRole('button',{name:'تمرین',exact:true});
   await expect(review).toHaveAttribute('aria-current','page');
@@ -78,6 +89,7 @@ async function startForcedExercise(page,mode,character){
 
 test('Learning rating is idempotent when submitted concurrently',async({page})=>{
   await clean(page);
+  await enterLearning(page);
   const reveal=page.locator('#root .learning-card-front .button.primary.wide');
   await expect(reveal).toBeVisible();
   await reveal.click();
@@ -121,6 +133,7 @@ test('empty Practice home stays responsive before any card is learned',async({pa
   await expect(learning).toBeEnabled();
   await learning.click();
   await expect(learning).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.today-home')).toBeHidden({timeout:15000});
   await expect(page.locator('#root .learning-card')).toBeVisible({timeout:5000});
 });
 
@@ -341,6 +354,7 @@ test('Practice Home exposes topic learning and keeps the session in the Learning
   await expect(page.locator('#root .practice-topic-selected')).toBeVisible();
   await page.getByRole('button',{name:'شروع یادگیری موضوعی',exact:true}).click();
   await expect(page.getByRole('button',{name:'یادگیری',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.today-home')).toBeHidden({timeout:15000});
   await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
   await expect(page.locator('#root .practice-home')).toHaveCount(0);
 });
