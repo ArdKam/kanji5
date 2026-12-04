@@ -63,11 +63,6 @@ async function assertCardBounds(card) {
   expect(metrics.height).toBeLessThanOrEqual(metrics.viewport);
 }
 
-async function openDictionary(page) {
-  await page.getByRole("button", { name: "Kanji dictionary", exact: true }).click();
-  await expect(page.locator(".dictionary-page")).toBeVisible({ timeout: 15000 });
-}
-
 test("Learning reveal keeps the front recall cue and focuses the simplified answer", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("kanji5-ui-language", "en"));
   await page.goto("/");
@@ -91,7 +86,8 @@ test("back is one focused answer surface with meaning, core readings, one exampl
   await expect(card.locator(".learning-answer-character")).toHaveAttribute("dir", "ltr");
   await expect(card.locator(".learning-answer-meaning")).toBeVisible();
   await expect(card.locator(".learning-answer-readings")).toBeVisible();
-  await expect(card.locator(".learning-answer-reading")).toHaveCountLessThan(3);
+  const readingCount = await card.locator(".learning-answer-reading").count();
+  expect(readingCount).toBeLessThan(3);
   await expect(card.locator(".learning-answer-example")).toBeVisible();
   await expect(card.locator(".learning-answer-example-word")).toBeVisible({ timeout: 10000 });
   await expect(card.locator(".learning-answer-example-row .audio-button")).toBeVisible();
