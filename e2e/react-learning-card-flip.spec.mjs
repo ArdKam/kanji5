@@ -108,6 +108,11 @@ test("Dictionary link opens the exact current kanji and detailed tabs", async ({
   await expect(detail).toBeVisible({ timeout: 20000 });
   await expect(detail.locator("#dictionary-card-title")).toHaveText(character);
   await expect(detail.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
+  const extraReferences = detail.locator(".dictionary-learning-reference-details");
+  if (await extraReferences.count()) {
+    await extraReferences.locator("summary").click();
+    await expect(extraReferences.locator(".dictionary-learning-reference-content")).toBeVisible();
+  }
 
   await detail.getByRole("tab", { name: "Structure", exact: true }).click();
   await expect(detail.locator("#dictionary-section-panel-structure")).toBeVisible();
