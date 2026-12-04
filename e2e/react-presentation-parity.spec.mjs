@@ -7,6 +7,15 @@ async function cleanStart(page){
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
 }
 
+async function enterLearning(page){
+  const todayHome=page.locator('.today-home');
+  if(await todayHome.isVisible().catch(()=>false)){
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
+}
+
 async function boundarySubset(page){
   return page.evaluate(async()=>{
     const snapshot=await window.__KANJI5_V19_V2_BOUNDARY__.snapshot();
@@ -19,6 +28,8 @@ async function boundarySubset(page){
 
 test('React consumes the authoritative v1.9 presentation snapshot',async({page})=>{
   await cleanStart(page);
+  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
+  await enterLearning(page);
   const snapshot=await boundarySubset(page);
   await expect(page.locator('#root .kanji-display')).toHaveText(snapshot.learning.character||'');
   await expect(page.locator('#root .daily-summary')).toBeVisible();
@@ -34,6 +45,7 @@ test('React presentation does not expose a second DOM renderer',async({page})=>{
 
 test('Learning keeps session feedback compact and does not render analytics details',async({page})=>{
   await cleanStart(page);
+  await enterLearning(page);
   await expect(page.locator('#root .insights')).toHaveCount(0);
   await expect(page.locator('#root .session-feedback')).toHaveCount(0);
   const card=page.locator('#root .learning-card');
