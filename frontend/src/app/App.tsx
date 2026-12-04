@@ -1099,14 +1099,6 @@ function App(){
     setStatsOpen(false);setSettingsOpen(false);setGrammarOpen(false);setReadingLabOpen(false);setMnemonicsOpen(false);setAccountOpen(false);
   },[]);
   const refresh=useCallback(async()=>{const s=await readSnapshot();setSnapshot(s);return s},[]);
-  const onboardingReturningUser = Boolean(
-    snapshotHydrated &&
-    (
-      Number(snapshot?.stats?.studiedCount ?? 0) > 0 ||
-      Number(snapshot?.dailySummary?.streak ?? 0) > 0 ||
-      Boolean(snapshot?.upcomingReviews?.length)
-    )
-  );
   const showOnboarding = !onboardingComplete;
   const experienceRef=useRef<"review"|"practice"|"dictionary">("review");
   const changeExperience=useCallback((next:"review"|"practice"|"dictionary")=>{experienceRef.current=next;setExperience(next)},[]);
