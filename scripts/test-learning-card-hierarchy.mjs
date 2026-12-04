@@ -46,6 +46,10 @@ assert(dictionaryPage.includes("getVocabulary(item.character)"), "Vocabulary bri
 assert(dictionaryPage.includes("getMnemonic(item.character)"), "Saved personal mnemonics must continue loading from existing persistence");
 assert(dictionaryPage.includes("saveMnemonic(item.character, next)"), "Saved personal mnemonics must continue using the existing persistence API");
 assert(dictionaryPage.includes("buildPreparedMnemonic(item"), "Prepared mnemonic content must remain available");
+assert(app.includes("buildDictionaryLearningDetails(snapshot?.learning,language)"), "The current Learning snapshot must carry reference meanings/readings into Dictionary");
+assert(dictionaryPage.includes("learningReferenceDetails={learningReferenceDetails}"), "DictionaryPage must pass Learning reference details into the active entry");
+assert(dictionaryCard.includes("dictionary-learning-reference-details"), "Dictionary Overview must expose additional Learning meanings and reference readings");
+assert(dictionaryCard.includes("extraReferenceOn") && dictionaryCard.includes("extraReferenceKun"), "Dictionary Overview must preserve reference On/Kun readings");
 const writingStart = dictionaryCard.indexOf('if (activeSection === "writing")');
 const vocabularyStart = dictionaryCard.indexOf('if (activeSection === "vocabulary")', writingStart);
 const writingMarkup = dictionaryCard.slice(writingStart, vocabularyStart);

@@ -4,7 +4,7 @@ import { getVisualStructureInfo, getVocabulary, getMnemonic, listKanji, listKanj
 import { buildMnemonicSupport, type MnemonicSupport } from "./mnemonic-support";
 import { MnemonicSupportPanel } from "./MnemonicSupport";
 import type { PreparedMnemonic } from "./mnemonic-library";
-import { DictionaryKanjiCard } from "./DictionaryKanjiCard";
+import { DictionaryKanjiCard, type DictionaryLearningReferenceDetails } from "./DictionaryKanjiCard";
 import topicData from "./kanji-topics.json";
 
 type LevelFilter = "all" | "N5" | "N4" | "N3" | "N2" | "N1";
@@ -188,7 +188,7 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
 }
 
 
-export function DictionaryPage({ language, externalSelectedCharacter, onExternalSelectionConsumed }: { language: Language; externalSelectedCharacter?: string | null; onExternalSelectionConsumed?: () => void }) {
+export function DictionaryPage({ language, externalSelectedCharacter, learningReferenceDetails, onExternalSelectionConsumed }: { language: Language; externalSelectedCharacter?: string | null; learningReferenceDetails?: DictionaryLearningReferenceDetails; onExternalSelectionConsumed?: () => void }) {
   const [catalog, setCatalog] = useState<KanjiCatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -840,6 +840,7 @@ export function DictionaryPage({ language, externalSelectedCharacter, onExternal
           item={selected}
           catalog={catalog}
           language={language}
+          learningReferenceDetails={learningReferenceDetails}
           bookmarked={bookmarkedCharacters.includes(selected.character)}
           onToggleBookmark={() => void toggleBookmark(selected.character)}
           onClose={() => setSelected(null)}

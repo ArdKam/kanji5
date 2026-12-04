@@ -12,6 +12,16 @@ import { getComponentInfo, getVisualStructureInfo, getRadicalInfo, getHandwritin
 
 type SectionKey = "overview" | "structure" | "writing" | "vocabulary" | "mnemonic";
 
+export type DictionaryLearningReferenceDetails = {
+  character: string;
+  primaryMeanings: string[];
+  secondaryMeanings: string[];
+  referenceMeanings: string[];
+  meaningLanguage: string;
+  referenceOn: string[];
+  referenceKun: string[];
+};
+
 const sectionLabel = (key: SectionKey, language: Language) => {
   if (language === "fa") {
     if (key === "overview") return "نمای کلی";
@@ -37,6 +47,7 @@ export function DictionaryKanjiCard({
   onSelectKanji,
   navigationItems,
   mnemonicContent,
+  learningReferenceDetails,
 }: {
   item: KanjiCatalogItem;
   language: Language;
@@ -47,10 +58,21 @@ export function DictionaryKanjiCard({
   onSelectKanji: (item: KanjiCatalogItem) => void;
   navigationItems?: KanjiCatalogItem[];
   mnemonicContent?: ReactNode;
+  learningReferenceDetails?: DictionaryLearningReferenceDetails;
 }) {
   const navItems = navigationItems ?? [item];
   const dialogRef = useModalDialog(true, onClose);
   const mastery = Math.round(Math.max(0, Math.min(1, item.mastery)) * 100);
+  const matchingLearningDetails = learningReferenceDetails?.character === item.character ? learningReferenceDetails : null;
+  const extraPrimaryMeanings = (matchingLearningDetails?.primaryMeanings ?? []).filter(value => !item.meanings.includes(value));
+  const extraSecondaryMeanings = (matchingLearningDetails?.secondaryMeanings ?? []).filter(value => !item.meanings.includes(value));
+  const extraReferenceMeanings = (matchingLearningDetails?.referenceMeanings ?? []).filter(value => !item.meanings.includes(value));
+  const extraReferenceOn = (matchingLearningDetails?.referenceOn ?? []).filter(value => !item.on.includes(value));
+  const extraReferenceKun = (matchingLearningDetails?.referenceKun ?? []).filter(value => !item.kun.includes(value));
+  const hasExtraLearningReferenceDetails = Boolean(
+    extraPrimaryMeanings.length || extraSecondaryMeanings.length || extraReferenceMeanings.length ||
+    extraReferenceOn.length || extraReferenceKun.length
+  );
   const [componentInfo, setComponentInfo] = useState<ComponentInfo | null>(null);
   const [visualStructureInfo, setVisualStructureInfo] = useState<VisualStructureInfo | null>(null);
   const [radicalInfo, setRadicalInfo] = useState<RadicalInfo | null>(null);
@@ -242,6 +264,43 @@ export function DictionaryKanjiCard({
         {item.grade ? <span>{t("dictionaryGrade", language)} {formatNumber(item.grade, language)}</span> : null}
         {item.frequency ? <span>{t("dictionaryFrequency", language)} #{formatNumber(item.frequency, language)}</span> : null}
       </div>
+      {hasExtraLearningReferenceDetails ? (
+        <details className="dictionary-learning-reference-details">
+          <summary>{language === "fa" ? "معنی‌ها و خوانش‌های بیشتر" : "More meanings & readings"}</summary>
+          <div className="dictionary-learning-reference-content">
+            {extraPrimaryMeanings.length ? (
+              <section>
+                <span>{language === "fa" ? "معنی بازبینی‌شده" : "Reviewed learning meaning"}</span>
+                <p lang={matchingLearningDetails?.meaningLanguage ?? "en"} dir="auto">{extraPrimaryMeanings.join(" · ")}</p>
+              </section>
+            ) : null}
+            {extraSecondaryMeanings.length ? (
+              <section>
+                <span>{language === "fa" ? "معانی تکمیلی" : "Additional meanings"}</span>
+                <p lang={matchingLearningDetails?.meaningLanguage ?? "en"} dir="auto">{extraSecondaryMeanings.join(" · ")}</p>
+              </section>
+            ) : null}
+            {extraReferenceMeanings.length ? (
+              <section>
+                <span>{language === "fa" ? "معانی مرجع" : "Reference meanings"}</span>
+                <p lang={matchingLearningDetails?.meaningLanguage ?? "en"} dir="auto">{extraReferenceMeanings.join(" · ")}</p>
+              </section>
+            ) : null}
+            {extraReferenceOn.length ? (
+              <section>
+                <span>{t("dictionaryOn", language)}</span>
+                <p lang="ja" dir="ltr"><bdi>{extraReferenceOn.join(" · ")}</bdi></p>
+              </section>
+            ) : null}
+            {extraReferenceKun.length ? (
+              <section>
+                <span>{t("dictionaryKun", language)}</span>
+                <p lang="ja" dir="ltr"><bdi>{extraReferenceKun.join(" · ")}</bdi></p>
+              </section>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 

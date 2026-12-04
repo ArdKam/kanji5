@@ -402,3 +402,61 @@
 .dictionary-bookmark-action{display:inline-flex;align-items:center;gap:8px;min-height:44px;align-self:start;max-width:100%;margin:0 0 12px}
 .dictionary-bookmark-action>span:first-child{font-size:21px;line-height:1}
 @media(max-width:420px){.dictionary-saved-controls{align-items:stretch}.dictionary-saved-toggle{width:100%;justify-content:flex-start}.kanji-catalog-grid.is-detailed .kanji-catalog-cell{grid-template-columns:minmax(0,1fr) 44px;gap:4px}.dictionary-bookmark-toggle{border-radius:10px}}
+
+
+/* Additional reviewed Learning references, kept inside Dictionary → Overview. */
+.dictionary-learning-reference-details {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.dictionary-learning-reference-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--ai);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+.dictionary-learning-reference-details > summary::-webkit-details-marker { display: none; }
+.dictionary-learning-reference-details > summary::after {
+  content: "+";
+  color: var(--mute);
+  font-size: 18px;
+  font-weight: 500;
+}
+.dictionary-learning-reference-details[open] > summary::after { content: "−"; }
+.dictionary-learning-reference-content {
+  display: grid;
+  gap: 10px;
+  padding: 8px 0 4px;
+}
+.dictionary-learning-reference-content section {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.dictionary-learning-reference-content section > span {
+  color: var(--mute);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.dictionary-learning-reference-content section > p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dictionary-learning-reference-content section > p[lang="ja"] {
+  font-family: var(--jp-font);
+  color: var(--sumi);
+  font-size: var(--text-base);
+}
+@media (max-width: 380px) {
+  .dictionary-learning-reference-content { gap: 8px; }
+}

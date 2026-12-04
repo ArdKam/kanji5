@@ -104,6 +104,31 @@ const formatReviewInterval=(dueAt:string|null|undefined)=>{
   return getLanguage()==="fa"?`${fa(days)} روز`:`${days}d`;
 };
 
+function buildDictionaryLearningDetails(learning:Snapshot["learning"], language:Language) {
+  if (!learning?.character) return undefined;
+  const learnerMeaningModel = learning.learnerMeanings ?? {};
+  const records = Array.isArray(learning.learnerMeaningRecords) ? learning.learnerMeaningRecords : [];
+  const verifiedLocalized = records.filter(record =>
+    record.language === language &&
+    record.reviewStatus === "verified" &&
+    Boolean(record.text?.trim())
+  );
+  const useReviewedLocalized = verifiedLocalized.some(record => record.priority === "primary");
+  const valuesFor = (priority:"primary"|"secondary"|"reference") =>
+    verifiedLocalized.filter(record => record.priority === priority).map(record => record.text ?? "").filter(Boolean);
+  return {
+    character: learning.character,
+    primaryMeanings: useReviewedLocalized
+      ? valuesFor("primary")
+      : (learnerMeaningModel.primary?.length ? learnerMeaningModel.primary : (learning.meanings ?? [])),
+    secondaryMeanings: useReviewedLocalized ? valuesFor("secondary") : (learnerMeaningModel.secondary ?? []),
+    referenceMeanings: useReviewedLocalized ? valuesFor("reference") : (learnerMeaningModel.reference ?? []),
+    meaningLanguage: useReviewedLocalized ? language : "en",
+    referenceOn: learning.learnerReadings?.referenceOn ?? [],
+    referenceKun: learning.learnerReadings?.referenceKun ?? [],
+  };
+}
+
 function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable<Snapshot["learning"]>;busy?:boolean;onReveal:()=>void;onRate:(r:Rating)=>void;onOpenDictionary:()=>void}){
   const revealed=Boolean(card.revealed);
   const learnerMeaningModel=card.learnerMeanings??{};
@@ -758,7 +783,7 @@ function App(){
           language={language}
           onClose={closeSecondaryPage}
         /> : null}
-        </section> : showDictionary?<Suspense fallback={<section className="surface loading" role="status" aria-live="polite">{t("loading",language)}</section>}><DictionaryPageRoute language={language} externalSelectedCharacter={dictionaryLookupCharacter} onExternalSelectionConsumed={()=>setDictionaryLookupCharacter(null)}/></Suspense>:<>
+        </section> : showDictionary?<Suspense fallback={<section className="surface loading" role="status" aria-live="polite">{t("loading",language)}</section>}><DictionaryPageRoute language={language} externalSelectedCharacter={dictionaryLookupCharacter} learningReferenceDetails={buildDictionaryLearningDetails(snapshot?.learning,language)} onExternalSelectionConsumed={()=>setDictionaryLookupCharacter(null)}/></Suspense>:<>
               {!showExercise ? <div className="card-topline">
                 <div className="learning-session-context">
                   <p className="eyebrow">{topicStudyLabel?learningCopy("topicSessionLabel",language):t("learning",language)}</p>
