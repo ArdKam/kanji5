@@ -460,3 +460,39 @@
 @media (max-width: 380px) {
   .dictionary-learning-reference-content { gap: 8px; }
 }
+
+
+.dictionary-prepared-mnemonic-collapsed {
+  margin-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+.dictionary-prepared-mnemonic-collapsed > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.dictionary-prepared-mnemonic-collapsed > summary::-webkit-details-marker { display: none; }
+.dictionary-prepared-mnemonic-collapsed > summary::after {
+  content: "+";
+  color: var(--mute);
+  font-size: 18px;
+  font-weight: 500;
+}
+.dictionary-prepared-mnemonic-collapsed[open] > summary::after { content: "−"; }
+.dictionary-prepared-mnemonic-collapsed > summary small {
+  margin-inline-start: auto;
+  color: var(--mute);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.dictionary-prepared-mnemonic-collapsed .prepared-mnemonic-item {
+  margin: 0 0 10px;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber, t, type Language } from "./i18n";
 import { getVisualStructureInfo, getVocabulary, getMnemonic, listKanji, listKanjiBookmarks, setKanjiBookmark, saveMnemonic, type KanjiCatalogItem } from "./engine";
-import { buildMnemonicSupport, type MnemonicSupport } from "./mnemonic-support";
+import { buildMnemonicSupport, getMnemonicHintFocus, getMnemonicHintPlan, getMnemonicHintStage, type MnemonicHintContext, type MnemonicSupport } from "./mnemonic-support";
 import { MnemonicSupportPanel } from "./MnemonicSupport";
 import type { PreparedMnemonic } from "./mnemonic-library";
 import { DictionaryKanjiCard, type DictionaryLearningReferenceDetails } from "./DictionaryKanjiCard";
@@ -59,7 +59,13 @@ function FilterChip({ label, removeLabel, onRemove }: { label: string; removeLab
   );
 }
 
-function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item: KanjiCatalogItem; language: Language; draft?: string; onDraftChange: (value: string) => void }) {
+function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintContext }: { item: KanjiCatalogItem; language: Language; draft?: string; onDraftChange: (value: string) => void; hintContext?: MnemonicHintContext }) {
+  const activeHintContext = hintContext?.character === item.character
+    ? hintContext
+    : { character: item.character, isNew: item.state === "unseen" };
+  const mnemonicHintStage = getMnemonicHintStage(activeHintContext);
+  const mnemonicHintFocus = getMnemonicHintFocus(activeHintContext);
+  const mnemonicHintPlan = getMnemonicHintPlan(mnemonicHintStage, mnemonicHintFocus);
   const [suggestion, setSuggestion] = useState<PreparedMnemonic | null>(null);
   const [personalMnemonic, setPersonalMnemonic] = useState("");
   const [mnemonicBusy, setMnemonicBusy] = useState(false);
@@ -113,6 +119,13 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
 
   const suggestions = suggestion && (suggestion.fa || suggestion.en) ? [suggestion] : [];
   const curatedText = suggestion?.source === "curated" ? (language === "fa" ? suggestion.fa : suggestion.en) : "";
+  const preparedText = curatedText || (language === "fa" ? suggestion?.fa : suggestion?.en) || "";
+  const preparedLabel = suggestion?.source === "curated" ? t("preparedMnemonicCurated", language) : (language === "fa" ? "یادسپار تولیدشده" : "Generated mnemonic");
+  const isPreparedAlreadySaved = Boolean(preparedText && personalMnemonic === preparedText);
+  const usePreparedAction = suggestion?.source === "curated"
+    ? <button className="button secondary" type="button" onClick={() => { onDraftChange(curatedText); setStatus(""); }} disabled={mnemonicBusy}>{language === "fa" ? "کپی داستان منتخب" : "Copy curated story"}</button>
+    : <button className="button secondary" type="button" onClick={() => { onDraftChange(preparedText); setStatus(""); }} disabled={mnemonicBusy}>{language === "fa" ? "انتقال به یادسپار شخصی" : "Use as personal mnemonic"}</button>;
+
 
   const savePersonalMnemonic = async () => {
     if (mnemonicBusy) return;
@@ -134,26 +147,42 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
 
   return (
     <>
-      {mnemonicSupport ? <MnemonicSupportPanel support={mnemonicSupport} language={language} character={item.character} hintStage="new" hintFocus="both" /> : null}
+      {mnemonicSupport ? <MnemonicSupportPanel support={mnemonicSupport} language={language} character={item.character} hintStage={mnemonicHintStage} hintFocus={mnemonicHintFocus} /> : null}
       <section className="prepared-mnemonic-panel dictionary-mnemonic-panel" aria-label={t("preparedMnemonics", language)}>
       <div className="prepared-mnemonic-header">
         <div>
           <h3>{suggestion?.source === "curated" ? t("preparedMnemonics", language) : t("memoryAid", language)}</h3>
         </div>
       </div>
-      {suggestions.length ? (
-        <div className="prepared-mnemonic-list">
-          {suggestions.map((prepared, index) => {
-            const text = language === "fa" ? prepared.fa : prepared.en;
-            return (
-              <article className="prepared-mnemonic-item" key={item.character + "-" + index} data-mnemonic-source={prepared.source}>
-                <p>{text}</p>
-                <span className="prepared-mnemonic-scaffold-label">{prepared.source === "curated" ? t("preparedMnemonicCurated", language) : (language === "fa" ? "یادسپار تولیدشده" : "Generated mnemonic")}</span>
+      {mnemonicHintPlan.preparedMode !== "hidden" && suggestions.length ? (
+        mnemonicHintPlan.preparedMode === "expanded" ? (
+          <div className="prepared-mnemonic-list">
+            {suggestions.map((prepared, index) => {
+              const text = language === "fa" ? prepared.fa : prepared.en;
+              return (
+                <article className="prepared-mnemonic-item" key={item.character + "-" + index} data-mnemonic-source={prepared.source}>
+                  <p>{text}</p>
+                  <span className="prepared-mnemonic-scaffold-label">{prepared.source === "curated" ? t("preparedMnemonicCurated", language) : (language === "fa" ? "یادسپار تولیدشده" : "Generated mnemonic")}</span>
+                  {!isPreparedAlreadySaved ? usePreparedAction : null}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <details className="dictionary-prepared-mnemonic-collapsed">
+            <summary>
+              <span>{t("memoryAid", language)}</span>
+              <small>{preparedLabel}</small>
+            </summary>
+            {suggestions.map((prepared, index) => (
+              <article className="prepared-mnemonic-item" key={item.character + "-collapsed-" + index} data-mnemonic-source={prepared.source}>
+                <p>{language === "fa" ? prepared.fa : prepared.en}</p>
+                {!isPreparedAlreadySaved ? usePreparedAction : null}
               </article>
-            );
-          })}
-        </div>
-      ) : <p className="prepared-mnemonic-empty">{t("preparedMnemonicNone", language)}</p>}
+            ))}
+          </details>
+        )
+      ) : mnemonicHintPlan.preparedMode !== "hidden" ? <p className="prepared-mnemonic-empty">{t("preparedMnemonicNone", language)}</p> : null}
       <section className="dictionary-personal-mnemonic" aria-label={t("personalMnemonic", language)}>
         <div className="dictionary-personal-mnemonic-heading">
           <div>
@@ -846,7 +875,7 @@ export function DictionaryPage({ language, externalSelectedCharacter, learningRe
           onClose={() => setSelected(null)}
           onSelectKanji={setSelected}
           navigationItems={visible}
-          mnemonicContent={<PreparedMnemonicPanel item={selected} language={language} draft={mnemonicDrafts[selected.character]} onDraftChange={value => setMnemonicDrafts(previous => ({ ...previous, [selected.character]: value }))} />}
+          mnemonicContent={<PreparedMnemonicPanel item={selected} language={language} draft={mnemonicDrafts[selected.character]} onDraftChange={value => setMnemonicDrafts(previous => ({ ...previous, [selected.character]: value }))} hintContext={learningReferenceDetails?.character === selected.character ? learningReferenceDetails.hintContext : undefined} />}
         />
       ) : null}
     </section>

@@ -104,7 +104,7 @@ const formatReviewInterval=(dueAt:string|null|undefined)=>{
   return getLanguage()==="fa"?`${fa(days)} روز`:`${days}d`;
 };
 
-function buildDictionaryLearningDetails(learning:Snapshot["learning"], language:Language) {
+function buildDictionaryLearningDetails(learning:Snapshot["learning"], snapshot:Snapshot|null|undefined, language:Language) {
   if (!learning?.character) return undefined;
   const learnerMeaningModel = learning.learnerMeanings ?? {};
   const records = Array.isArray(learning.learnerMeaningRecords) ? learning.learnerMeaningRecords : [];
@@ -126,6 +126,12 @@ function buildDictionaryLearningDetails(learning:Snapshot["learning"], language:
     meaningLanguage: useReviewedLocalized ? language : "en",
     referenceOn: learning.learnerReadings?.referenceOn ?? [],
     referenceKun: learning.learnerReadings?.referenceKun ?? [],
+    hintContext: {
+      character: learning.character,
+      isNew: Boolean(learning.isNew),
+      recentOutcomes: snapshot?.recentOutcomes,
+      learner: snapshot?.learner?.attributes,
+    },
   };
 }
 
@@ -783,7 +789,7 @@ function App(){
           language={language}
           onClose={closeSecondaryPage}
         /> : null}
-        </section> : showDictionary?<Suspense fallback={<section className="surface loading" role="status" aria-live="polite">{t("loading",language)}</section>}><DictionaryPageRoute language={language} externalSelectedCharacter={dictionaryLookupCharacter} learningReferenceDetails={buildDictionaryLearningDetails(snapshot?.learning,language)} onExternalSelectionConsumed={()=>setDictionaryLookupCharacter(null)}/></Suspense>:<>
+        </section> : showDictionary?<Suspense fallback={<section className="surface loading" role="status" aria-live="polite">{t("loading",language)}</section>}><DictionaryPageRoute language={language} externalSelectedCharacter={dictionaryLookupCharacter} learningReferenceDetails={buildDictionaryLearningDetails(snapshot?.learning,snapshot,language)} onExternalSelectionConsumed={()=>setDictionaryLookupCharacter(null)}/></Suspense>:<>
               {!showExercise ? <div className="card-topline">
                 <div className="learning-session-context">
                   <p className="eyebrow">{topicStudyLabel?learningCopy("topicSessionLabel",language):t("learning",language)}</p>

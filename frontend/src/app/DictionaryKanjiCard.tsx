@@ -9,6 +9,7 @@ import { VocabularyExamples } from "./VocabularyExamples";
 import { formatNumber, t, type Language } from "./i18n";
 import { useModalDialog } from "./useModalDialog";
 import { getComponentInfo, getVisualStructureInfo, getRadicalInfo, getHandwritingSkill, recordHandwritingGrade, type ComponentInfo, type VisualStructureInfo, type HandwritingSkill, type KanjiCatalogItem, type RadicalInfo } from "./engine";
+import type { MnemonicHintContext } from "./mnemonic-support";
 
 type SectionKey = "overview" | "structure" | "writing" | "vocabulary" | "mnemonic";
 
@@ -20,6 +21,7 @@ export type DictionaryLearningReferenceDetails = {
   meaningLanguage: string;
   referenceOn: string[];
   referenceKun: string[];
+  hintContext: MnemonicHintContext;
 };
 
 const sectionLabel = (key: SectionKey, language: Language) => {
