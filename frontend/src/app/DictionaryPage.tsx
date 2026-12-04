@@ -77,25 +77,32 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
         const { buildPreparedMnemonic } = await import("./prepared-mnemonic-core");
         if (!active) return;
         setSuggestion(buildPreparedMnemonic(item));
-        const [structure, vocabulary, saved] = await Promise.all([
+        const [structure, saved] = await Promise.all([
           getVisualStructureInfo(item.character).catch(() => null),
-          getVocabulary(item.character).catch(() => null),
           getMnemonic(item.character).catch(() => ({ text: "" })),
         ]);
         if (!active) return;
         const components = structure?.available ? structure.components.map(component => component.character) : [];
         setSuggestion(buildPreparedMnemonic(item, components));
-        setMnemonicSupport(buildMnemonicSupport({
+        const supportInput = {
           character: item.character,
           meanings: item.meanings,
           on: item.on,
           kun: item.kun,
-          examples: vocabulary?.items ?? [],
           components,
-        }));
+        };
+        setMnemonicSupport(buildMnemonicSupport({ ...supportInput, examples: [] }));
         const text = String(saved?.text ?? "");
         setPersonalMnemonic(text);
         if (draft === undefined) onDraftChange(text);
+        void getVocabulary(item.character).then(vocabulary => {
+          if (active) setMnemonicSupport(buildMnemonicSupport({
+            ...supportInput,
+            examples: vocabulary?.items ?? [],
+          }));
+        }).catch(() => {
+          // Reading and lookalike supports remain available when vocabulary is offline.
+        });
       } catch {
         if (!active) return;
         setSuggestion(null);
@@ -103,7 +110,6 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
     })();
     return () => { active = false; };
   }, [item.character]);
-
 
   const suggestions = suggestion && (suggestion.fa || suggestion.en) ? [suggestion] : [];
   const curatedText = suggestion?.source === "curated" ? (language === "fa" ? suggestion.fa : suggestion.en) : "";
@@ -127,8 +133,9 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
   };
 
   return (
-    {mnemonicSupport ? <MnemonicSupportPanel support={mnemonicSupport} language={language} character={item.character} hintStage="new" hintFocus="both" /> : null}
-    <section className="prepared-mnemonic-panel dictionary-mnemonic-panel" aria-label={t("preparedMnemonics", language)}>
+    <>
+      {mnemonicSupport ? <MnemonicSupportPanel support={mnemonicSupport} language={language} character={item.character} hintStage="new" hintFocus="both" /> : null}
+      <section className="prepared-mnemonic-panel dictionary-mnemonic-panel" aria-label={t("preparedMnemonics", language)}>
       <div className="prepared-mnemonic-header">
         <div>
           <h3>{suggestion?.source === "curated" ? t("preparedMnemonics", language) : t("memoryAid", language)}</h3>
@@ -175,7 +182,8 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
         </div>
         {status ? <p className="prepared-mnemonic-status" role="status">{status}</p> : null}
       </section>
-    </section>
+      </section>
+    </>
   );
 }
 

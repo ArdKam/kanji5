@@ -38,6 +38,7 @@ import {
   clearCustomStudyFilter,
   clearTransient,
   dontKnow,
+  getVocabulary,
   nextExercise,
   rateLearning,
   resetProgress,
