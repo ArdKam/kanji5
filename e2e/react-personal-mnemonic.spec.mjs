@@ -71,8 +71,8 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload", a
   await reloadedCard.getByRole("button", { name: "Edit" }).click();
   await reloadedCard.locator(".mnemonic-editor textarea").fill("");
   await reloadedCard.getByRole("button", { name: "Save mnemonic" }).click();
-  await expect(reloadedCard.locator(".mnemonic-editor textarea")).toBeVisible();
   await expect(reloadedCard.locator(".mnemonic-saved")).toHaveCount(0);
+  await expect(reloadedCard.locator(".mnemonic-action")).toHaveAttribute("aria-label", "Personal mnemonic");
 });
 
 test("unsaved dictionary mnemonic drafts survive tab switches", async ({ page }) => {
