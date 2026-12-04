@@ -1,10 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type PointerEvent } from "react";
-import { ensureLearningCardStyles, KanjiStructurePreview } from "./KanjiStructurePreview";
-import { useModalDialog } from "./useModalDialog";
-import { buildMnemonicSupport, getMnemonicHintFocus, getMnemonicHintPlan, getMnemonicHintStage } from "./mnemonic-support";
-import { MnemonicSupportPanel } from "./MnemonicSupport";
-import type { PreparedMnemonic } from "./mnemonic-library";
-import { StrokeOrderViewer } from "./StrokeOrderViewer";
+import { ensureLearningCardStyles } from "./KanjiStructurePreview";
+import { LearningCardBack, type LearningCardExample } from "./LearningCardBack";
 import { StatsDialog } from "./StatsDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { PracticeHome } from "./PracticeHome";
@@ -41,9 +37,6 @@ import {
   clearCustomStudyFilter,
   clearTransient,
   dontKnow,
-  getVisualStructureInfo,
-  getVocabulary,
-  getMnemonic,
   nextExercise,
   rateLearning,
   resetProgress,
@@ -56,12 +49,10 @@ import {
   startLearningSession,
   startCustomStudy,
   submitExercise,
-  saveMnemonic,
   updateSettings,
   type Rating,
   type LearnerMeaningLanguage,
   type LearnerMeaningReviewStatus,
-  type VisualStructureInfo,
   type Settings,
   type Snapshot,
   type CustomStudyFilter,
@@ -79,7 +70,6 @@ import {
 const fa=(v:number)=>formatNumber(v,getLanguage());
 const text=(v:unknown,fallback="—")=>String(v??"").trim()||fallback;
 const pct=(v:number|undefined)=>Math.round(Math.max(0,Math.min(1,Number(v)||0))*100);
-const toHiragana=(value:string)=>Array.from(value).map(ch=>{const code=ch.charCodeAt(0);return code>=0x30a1&&code<=0x30f6?String.fromCharCode(code-0x60):ch}).join("");
 const skillLabel=(key:string)=>({meaning:t("meaning"),reading:t("reading"),production:t("production"),vocabulary:t("vocabulary"),context:t("context")} as Record<string,string>)[key]??text(key);
 const preparedMnemonicSourceLabel=(source:PreparedMnemonic["source"])=>source==="curated"?t("preparedMnemonicCurated"):(getLanguage()==="fa"?"یادسپار تولیدشده":"Generated mnemonic");
 const modalityLabel=(modality:string,stage:string)=>{
@@ -118,10 +108,9 @@ const formatReviewInterval=(dueAt:string|null|undefined)=>{
   return getLanguage()==="fa"?`${fa(days)} روز`:`${days}d`;
 };
 
-function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapshot["learning"]>;snapshot:Snapshot;busy?:boolean;onReveal:()=>void;onRate:(r:Rating)=>void}){
+function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable<Snapshot["learning"]>;busy?:boolean;onReveal:()=>void;onRate:(r:Rating)=>void;onOpenDictionary:()=>void}){
   const revealed=Boolean(card.revealed);
   const learnerMeaningModel=card.learnerMeanings??{};
-  const learnerReadingModel=card.learnerReadings??{};
   const meaningRecords=Array.isArray(card.learnerMeaningRecords)?card.learnerMeaningRecords:[];
   const verifiedLocalizedRecords=meaningRecords.filter(record=>record.language===getLanguage()&&record.reviewStatus==="verified"&&Boolean(record.text?.trim()));
   const verifiedLocalizedPrimary=verifiedLocalizedRecords.filter(record=>record.priority==="primary");
@@ -129,32 +118,51 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
   const localizedMeaningsFor=(priority:"primary"|"secondary"|"reference")=>verifiedLocalizedRecords.filter(record=>record.priority===priority).map(record=>record.text??"").filter(Boolean);
   const primaryMeanings=useReviewedLocalizedMeanings?localizedMeaningsFor("primary"):(learnerMeaningModel.primary?.length?learnerMeaningModel.primary:(card.meanings??[]));
   const secondaryMeanings=useReviewedLocalizedMeanings?localizedMeaningsFor("secondary"):(learnerMeaningModel.secondary??[]);
-  const referenceMeanings=useReviewedLocalizedMeanings?localizedMeaningsFor("reference"):(learnerMeaningModel.reference??[]);
   const meaningLanguage=useReviewedLocalizedMeanings?getLanguage():"en";
   const meaningFallbackLabel=getLanguage()==="fa"&&!useReviewedLocalizedMeanings?t("reviewedPersianMeaningUnavailable"):"";
-  const preparedMeaningKey=[...primaryMeanings,...secondaryMeanings].join("\u0001");
-  const [visualStructureInfo,setVisualStructureInfo]=useState<VisualStructureInfo|null>(null);
-  const [visualStructureReady,setVisualStructureReady]=useState(false);
-  const [hiraganaReadings,setHiraganaReadings]=useState(false);
-  const [referenceInfoOpen,setReferenceInfoOpen]=useState(false);
-  const [structureDialogOpen,setStructureDialogOpen]=useState(false);
-  const referenceInfoTriggerRef=useRef<HTMLButtonElement|null>(null);
-  const [personalMnemonic,setPersonalMnemonic]=useState("");
-  const [mnemonicDraft,setMnemonicDraft]=useState("");
-  const [preparedMnemonic,setPreparedMnemonic]=useState<PreparedMnemonic|null>(null);
-  const [mnemonicEditing,setMnemonicEditing]=useState(false);
-  const [mnemonicBusy,setMnemonicBusy]=useState(false);
-  const [mnemonicError,setMnemonicError]=useState("");
-  const closeReferenceInfo=useCallback(()=>setReferenceInfoOpen(false),[]);
-  const referenceInfoDialogRef=useModalDialog(referenceInfoOpen,closeReferenceInfo);
-  const closeMnemonicEditor=useCallback(()=>{
-    if(mnemonicBusy)return;
-    setMnemonicDraft(personalMnemonic);
-    setMnemonicEditing(false);
-    setMnemonicError("");
-  },[personalMnemonic,mnemonicBusy]);
-  const mnemonicDialogRef=useModalDialog(mnemonicEditing,closeMnemonicEditor);
-  const closeStructureDialog=useCallback(()=>setStructureDialogOpen(false),[]);
+  const learnerReadingModel=card.learnerReadings??{};
+  const displayedOn=learnerReadingModel.coreOn?.length?learnerReadingModel.coreOn:(card.on??[]);
+  const displayedKun=learnerReadingModel.coreKun?.length?learnerReadingModel.coreKun:(card.kun??[]);
+
+  const [vocabularyExamples,setVocabularyExamples]=useState<LearningCardExample[]>([]);
+  const [examplesResolved,setExamplesResolved]=useState(false);
+  const [examplesError,setExamplesError]=useState(false);
+  const [examplesRetryKey,setExamplesRetryKey]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    const directExamples=Array.isArray(card.examples)?card.examples:[];
+    setExamplesError(false);
+    if(directExamples.length>0){
+      setVocabularyExamples(directExamples);
+      setExamplesResolved(true);
+      return ()=>{active=false};
+    }
+    setVocabularyExamples([]);
+    setExamplesResolved(false);
+    if(!card.character){setExamplesResolved(true);return ()=>{active=false};}
+    void getVocabulary(card.character).then(result=>{
+      if(!active)return;
+      const items=Array.isArray(result?.items)?result.items.slice(0,6):[];
+      setVocabularyExamples(items);
+      setExamplesError(result?.availability==="offline"||result?.availability==="unavailable");
+      setExamplesResolved(true);
+    }).catch(()=>{
+      if(active){
+        setExamplesResolved(true);
+        setExamplesError(true);
+      }
+    });
+    return ()=>{active=false};
+  },[card.character,card.examples?.length,examplesRetryKey]);
+
+  const examples=vocabularyExamples.length>0?vocabularyExamples:(card.examples??[]);
+  const language=getLanguage();
+  const example=examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim())&&item.reviewStatus==="verified"&&(item.meaningLanguage===language))
+    ??examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim())&&item.reviewStatus==="verified")
+    ??examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim()))
+    ??examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()))
+    ??examples.find(item=>Boolean(item.word?.trim()));
+
   const frontFaceRef=useRef<HTMLDivElement|null>(null);
   const backFaceFocusRef=useRef<HTMLSpanElement|null>(null);
   const shouldFocusBackRef=useRef(false);
@@ -172,9 +180,6 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
       setRevealStylesPending(false);
       return;
     }
-    // Let the browser apply the card-only stylesheet before reveal. Avoid an unconditional
-    // scrollIntoView(): on short landscape screens the fixed navigation plus scroll-padding
-    // can make the browser scroll a card that is already inside the usable viewport off the top.
     const cardElement = frontFaceRef.current?.closest(".learning-card");
     if (cardElement instanceof HTMLElement) {
       const bounds = cardElement.getBoundingClientRect();
@@ -208,283 +213,17 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
       backFaceFocusRef.current?.focus({preventScroll:true});
     });
   },[revealed]);
-  useEffect(()=>{
-    let active=true;
-    if(!card.character){
-      setVisualStructureInfo(null);
-      setVisualStructureReady(false);
-      setPreparedMnemonic(null);
-      return ()=>{active=false};
-    }
-    setVisualStructureInfo(null);
-    setVisualStructureReady(false);
-    setPreparedMnemonic(null);
-    void getVisualStructureInfo(card.character).then(info=>{
-      if(!active)return;
-      setVisualStructureInfo(info);
-      setVisualStructureReady(true);
-    }).catch(()=>{
-      if(!active)return;
-      setVisualStructureInfo(null);
-      setVisualStructureReady(true);
-    });
-    return ()=>{active=false};
-  },[card.character]);
 
-
-  useEffect(()=>{
-    setHiraganaReadings(false);
-    setReferenceInfoOpen(false);
-    setStructureDialogOpen(false);
-    setExamplesExpanded(false);
-  },[card.character]);
-
-  useEffect(()=>{
-    let active=true;
-    setPersonalMnemonic("");
-    setMnemonicDraft("");
-    setMnemonicEditing(false);
-    setMnemonicBusy(false);
-    setMnemonicError("");
-    if(!revealed||!card.character)return ()=>{active=false};
-    void getMnemonic(card.character).then(value=>{
-      if(!active)return;
-      const next=String(value?.text??"");
-      setPersonalMnemonic(next);
-      setMnemonicDraft(next);
-    }).catch(()=>{
-      if(active)setMnemonicError(t("mnemonicLoadError"));
-    });
-    return ()=>{active=false};
-  },[revealed,card.character]);
-  const handleSaveMnemonic=useCallback(async()=>{
-    if(!card.character||mnemonicBusy)return;
-    const next=mnemonicDraft.trim().slice(0,600);
-    setMnemonicBusy(true);
-    setMnemonicError("");
-    try{
-      const saved=await saveMnemonic(card.character,next);
-      setPersonalMnemonic(saved.text);
-      setMnemonicDraft(saved.text);
-      setMnemonicEditing(saved.text.trim().length === 0);
-    }catch(_){
-      setMnemonicError(t("mnemonicSaveError"));
-    }finally{
-      setMnemonicBusy(false);
-    }
-  },[card.character,mnemonicBusy,mnemonicDraft]);
-  const handleUsePreparedMnemonic=useCallback(async()=>{
-    if(!card.character||mnemonicBusy||!preparedMnemonic)return;
-    const next=(getLanguage()==="fa"?preparedMnemonic.fa:preparedMnemonic.en).trim().slice(0,600);
-    if(!next)return;
-    if(personalMnemonic&&personalMnemonic!==next&&!window.confirm(t("mnemonicOverwriteConfirm")))return;
-    setMnemonicBusy(true);
-    setMnemonicError("");
-    try{
-      const saved=await saveMnemonic(card.character,next);
-      setPersonalMnemonic(saved.text);
-      setMnemonicDraft(saved.text);
-      setMnemonicEditing(false);
-    }catch(_){
-      setMnemonicError(t("mnemonicSaveError"));
-    }finally{
-      setMnemonicBusy(false);
-    }
-  },[card.character,mnemonicBusy,personalMnemonic,preparedMnemonic]);
-  const displayedOn=(learnerReadingModel.coreOn?.length?learnerReadingModel.coreOn:(card.on??[])).map(v=>hiraganaReadings?toHiragana(v):v);
-  const displayedKun=(learnerReadingModel.coreKun?.length?learnerReadingModel.coreKun:(card.kun??[])).map(v=>hiraganaReadings?toHiragana(v):v);
-  const referenceOn=learnerReadingModel.referenceOn??[];
-  const referenceKun=learnerReadingModel.referenceKun??[];
-  const hasReferenceInfo=referenceMeanings.length>0||referenceOn.length>0||referenceKun.length>0;
-  const [vocabularyExamples,setVocabularyExamples]=useState<Array<{word?:string;reading?:string;meaning?:string;meaningLanguage?:LearnerMeaningLanguage;source?:string;sourceVersion?:string|null;reviewStatus?:LearnerMeaningReviewStatus|"unknown"}>>([]);
-  const [examplesResolved,setExamplesResolved]=useState(false);
-  const [examplesError,setExamplesError]=useState(false);
-  const [examplesRetryKey,setExamplesRetryKey]=useState(0);
-  const [examplesExpanded,setExamplesExpanded]=useState(false);
-  const exampleCount=(vocabularyExamples.length>0?vocabularyExamples:(card.examples??[])).length;
-  useEffect(()=>{
-    let active=true;
-    const directExamples=Array.isArray(card.examples)?card.examples:[];
-    setExamplesError(false);
-    if(directExamples.length>0){
-      setVocabularyExamples(directExamples);
-      setExamplesResolved(true);
-      return ()=>{active=false};
-    }
-    setVocabularyExamples([]);
-    setExamplesResolved(false);
-    if(!card.character){setExamplesResolved(true);return ()=>{active=false};}
-    void getVocabulary(card.character).then(result=>{
-      if(!active)return;
-      const items=Array.isArray(result?.items)?result.items.slice(0,6):[];
-      // The engine exposes source availability separately from the item list.
-      // An offline/unavailable response with [] is not a confirmed empty vocabulary result.
-      setVocabularyExamples(items);
-      setExamplesError(result?.availability==="offline"||result?.availability==="unavailable");
-      setExamplesResolved(true);
-    }).catch(()=>{
-      if(active){
-        setExamplesResolved(true);
-        setExamplesError(true);
-      }
-    });
-    return ()=>{active=false};
-  },[card.character,card.examples?.length,examplesRetryKey]);
-  const displayExamples=vocabularyExamples.length>0?vocabularyExamples:(card.examples??[]);
-  const visibleExamples=examplesExpanded?displayExamples:displayExamples.slice(0,4);
-  const componentCount=visualStructureInfo?.available?visualStructureInfo.components.length:0;
-  const mnemonicSupport=buildMnemonicSupport({
-    character:card.character??"",
-    meanings:card.meanings??[],
-    on:displayedOn,
-    kun:displayedKun,
-    examples:displayExamples,
-    components:visualStructureInfo?.available?visualStructureInfo.components.map(component=>component.character):[]
-  });
-  const mnemonicHintContext={
-    character:card.character,
-    isNew:card.isNew,
-    recentOutcomes:snapshot.recentOutcomes,
-    learner:snapshot.learner?.attributes
-  };
-  const mnemonicHintStage=getMnemonicHintStage(mnemonicHintContext);
-  const mnemonicHintFocus=getMnemonicHintFocus(mnemonicHintContext);
-  const mnemonicHintPlan=getMnemonicHintPlan(mnemonicHintStage,mnemonicHintFocus);
-  const readingCount=displayedOn.length+displayedKun.length;
-  const densityScore=exampleCount*2+Math.min(readingCount,6)+Math.min(componentCount,4);
-  const density=densityScore>=10?"dense":densityScore>=6?"compact":"comfortable";
-  const examplesLoading=!examplesResolved;
-  const hasExamplesPage=true;
-  const backPageCount=4;
-  const [backPage,setBackPage]=useState(0);
-  const pagerTrackRef=useRef<HTMLDivElement|null>(null);
-  const swipeRef=useRef<{startX:number;startY:number;lastX:number;lastTime:number;startTime:number;active:boolean;axis:"x"|"y"|null}>({startX:0,startY:0,lastX:0,lastTime:0,startTime:0,active:false,axis:null});
-  useEffect(()=>{
-    setBackPage(0);
-    requestAnimationFrame(()=>{
-      const firstPage=pagerTrackRef.current?.children.item(0);
-      const scroll=firstPage?.querySelector<HTMLElement>(".learning-back-scroll");
-      if(scroll)scroll.scrollTop=0;
-    });
-  },[card.character]);
-  // The curated mnemonic corpus is large; defer its chunk until the learner opens
-  // the mnemonic page rather than fetching it as part of the initial Learning screen.
-  useEffect(()=>{
-    let active=true;
-    const mnemonicPage=hasExamplesPage?2:1;
-    if(!card.character||!revealed||backPage!==mnemonicPage){
-      return ()=>{active=false};
-    }
-    const character=card.character;
-    const meanings=[...primaryMeanings,...secondaryMeanings];
-    const components=visualStructureInfo?.available
-      ? visualStructureInfo.components.map(component=>component.character)
-      : [];
-    void import("./prepared-mnemonic-core").then(({buildPreparedMnemonic})=>{
-      if(!active)return;
-      setPreparedMnemonic(buildPreparedMnemonic({character,meanings},components));
-    }).catch(()=>{
-      if(active)setPreparedMnemonic(null);
-    });
-    return ()=>{active=false};
-  },[card.character,preparedMeaningKey,backPage,hasExamplesPage,revealed,visualStructureInfo]);
-  const clearLearningFocus=useCallback(()=>{
-    const active=document.activeElement;
-    if(!(active instanceof HTMLElement))return;
-    const learningCard=active.closest(".learning-card");
-    if(learningCard)active.blur();
-  },[]);
-  const changeBackPage=useCallback((delta:number)=>{
-    clearLearningFocus();
-    setBackPage(page=>Math.max(0,Math.min(backPageCount-1,page+delta)));
-  },[backPageCount,clearLearningFocus]);
-  const jumpToBackPage=useCallback((page:number)=>{
-    const next=Math.max(0,Math.min(backPageCount-1,page));
-    if(next!==backPage)clearLearningFocus();
-    setReferenceInfoOpen(false);
-    setBackPage(next);
-  },[backPage,backPageCount,clearLearningFocus]);
   const handleRate=useCallback((rating:Rating)=>{
-    clearLearningFocus();
-    setReferenceInfoOpen(false);
+    const active=document.activeElement;
+    if(active instanceof HTMLElement){
+      const learningCard=active.closest(".learning-card");
+      if(learningCard)active.blur();
+    }
     onRate(rating);
-  },[clearLearningFocus,onRate]);
-  const snapPagerTrack=useCallback((page:number)=>{
-    const track=pagerTrackRef.current;
-    if(!track)return;
-    track.style.transition="";
-    requestAnimationFrame(()=>{track.style.transform="translate3d(-"+page*100+"%,0,0)";});
-  },[]);
-  useEffect(()=>{
-    const activePage=pagerTrackRef.current?.children.item(backPage);
-    const scroll=activePage?.querySelector<HTMLElement>(".learning-back-scroll");
-    if(scroll)scroll.scrollTop=0;
-    snapPagerTrack(backPage);
-  },[backPage,snapPagerTrack]);
-  const handleBackPointerDown=(event:PointerEvent<HTMLDivElement>)=>{
-    if(backPageCount<2)return;
-    if((event.target as HTMLElement|null)?.closest?.("button,input,textarea,select,a"))return;
-    if(event.pointerType==="mouse"&&event.button!==0)return;
-    const now=performance.now();
-    swipeRef.current={startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastTime:now,startTime:now,active:true,axis:null};
-  };
-  const handleBackPointerMove=(event:PointerEvent<HTMLDivElement>)=>{
-    const swipe=swipeRef.current;
-    if(backPageCount<2||!swipe.active)return;
-    const shell=event.currentTarget;
-    const dx=event.clientX-swipe.startX;
-    const dy=event.clientY-swipe.startY;
-    const absX=Math.abs(dx),absY=Math.abs(dy);
-    if(!swipe.axis&&Math.max(absX,absY)>=PAGER_AXIS_LOCK_DISTANCE){
-      if(absX>=PAGER_AXIS_LOCK_DISTANCE&&absX>absY*PAGER_AXIS_RATIO)swipe.axis="x";
-      else if(absY>=PAGER_AXIS_LOCK_DISTANCE&&absY>absX*PAGER_AXIS_RATIO)swipe.axis="y";
-    }
-    if(swipe.axis!=="x"){
-      swipe.lastX=event.clientX;
-      swipe.lastTime=performance.now();
-      return;
-    }
-    const width=Math.max(1,shell.getBoundingClientRect().width);
-    let delta=dx;
-    const track=pagerTrackRef.current;
-    if(track&&swipe.lastX===swipe.startX){
-      track.style.transition="none";
-      try{shell.setPointerCapture?.(event.pointerId)}catch(error){if(import.meta.env.DEV)console.debug('Rinemi pager pointer capture unavailable.',error);}
-    }
-    const atFirst=backPage===0&&delta>0;
-    const atLast=backPage===backPageCount-1&&delta<0;
-    if(atFirst||atLast)delta*=0.22;
-    delta=Math.max(-width*0.92,Math.min(width*0.92,delta));
-    if(track)track.style.transform="translate3d(calc(-"+backPage*100+"% + "+delta+"px),0,0)";
-    swipe.lastX=event.clientX;
-    swipe.lastTime=performance.now();
-  };
-  const finishBackSwipe=(event:PointerEvent<HTMLDivElement>,cancelled=false)=>{
-    const swipe=swipeRef.current;
-    if(backPageCount<2||!swipe.active)return;
-    swipe.active=false;
-    const totalDx=event.clientX-swipe.startX;
-    const totalDy=event.clientY-swipe.startY;
-    const totalAbsX=Math.abs(totalDx),totalAbsY=Math.abs(totalDy);
-    const axis=swipe.axis??(totalAbsX>=PAGER_AXIS_LOCK_DISTANCE&&totalAbsX>totalAbsY*PAGER_AXIS_RATIO?"x":null);
-    const delta=cancelled||axis!=="x"?0:totalDx;
-    const totalElapsed=Math.max(16,performance.now()-swipe.startTime);
-    const velocity=cancelled?0:delta/totalElapsed;
-    const width=Math.max(1,event.currentTarget.getBoundingClientRect().width);
-    const threshold=Math.max(24,Math.min(48,width*0.10));
-    const shouldAdvance=(!cancelled&&axis==="x"&&Math.abs(delta)>=threshold)||(!cancelled&&axis==="x"&&Math.abs(delta)>=12&&Math.abs(velocity)>=0.35);
-    const target=shouldAdvance?Math.max(0,Math.min(backPageCount-1,backPage+(delta<0?1:-1))):backPage;
-    const track=pagerTrackRef.current;
-    if(track){track.style.transition="";requestAnimationFrame(()=>{track.style.transform="translate3d(-"+target*100+"%,0,0)";});}
-    try{if(event.currentTarget.hasPointerCapture?.(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)}catch(_){/* no active capture */}
-    if(target!==backPage){
-      clearLearningFocus();
-      setBackPage(target);
-    }
-  };
-  const handleBackPointerUp=(event:PointerEvent<HTMLDivElement>)=>finishBackSwipe(event);
-  const handleBackPointerCancel=(event:PointerEvent<HTMLDivElement>)=>finishBackSwipe(event,true);
-  return <section className={"surface card learning-card "+(revealed?"is-revealed":"")+(mnemonicEditing?" has-open-mnemonic":"")} data-card-density={density} data-example-count={exampleCount} data-component-count={componentCount} data-reading-count={readingCount} data-back-page-count={backPageCount} data-back-page={backPage} aria-label={t("learningCard")}>
+  },[onRate]);
+
+  return <section className={"surface card learning-card "+(revealed?"is-revealed":"")} aria-label={t("learningCard")}>
     <div className="learning-card-flip" aria-live="polite">
       <div ref={frontFaceRef} className="learning-card-face learning-card-front" aria-hidden={revealed} inert={revealed}>
         <div className="card-topline learning-card-topline"><span className="eyebrow learning-context-label">{t("activeRecallLabel",getLanguage())}</span><span className={card.isNew?"badge badge-red":"badge"}>{card.isNew?t("newKanji"):t("learningReview")}</span></div>
@@ -495,224 +234,31 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
       </div>
       <div className="learning-card-face learning-card-back" aria-hidden={!revealed} inert={!revealed}>
         <span ref={backFaceFocusRef} className="sr-only" tabIndex={-1}>{t("meaningAndStructure")}</span>
-        <div className="learning-back-pager-shell" onPointerDown={handleBackPointerDown} onPointerMove={handleBackPointerMove} onPointerUp={handleBackPointerUp} onPointerCancel={handleBackPointerCancel} data-page-count={backPageCount}>
-          <div ref={pagerTrackRef} className="learning-back-pager-track" style={{transform:"translate3d(-"+backPage*100+"%,0,0)"}}>
-            <div className={"learning-back-page"+(backPage===0?" active":"")} aria-label={t("meaningAndStructure")} aria-hidden={backPage!==0} inert={backPage!==0}>
-              <div className="learning-back-scroll">
-                <div className="learning-back-overview">
-                  <div className="learning-back-identity">
-                    <div className="learning-back-identity-heading">
-                      <span className="learning-back-kanji" lang="ja" dir="ltr">{text(card.character??"")}</span>
-                      <div className="learning-back-meaning-group">
-                        <h3 className="learning-back-section-label">{t("meaning")}</h3>
-                        {meaningFallbackLabel?<p className="learning-meaning-source-note" lang="fa">{meaningFallbackLabel}</p>:null}
-                        {primaryMeanings.length?<div className="meanings learning-back-meaning" lang={meaningLanguage} dir="auto">{primaryMeanings.join(" · ")}</div>:null}
-                        {secondaryMeanings.length?<div className="learning-back-secondary-meaning" lang={meaningLanguage} dir="auto">{secondaryMeanings.join(" · ")}</div>:null}
-                        
-                      </div>
-                      {hasReferenceInfo?<button ref={referenceInfoTriggerRef} className={"learning-reference-trigger"+(referenceInfoOpen?" active":"")} type="button" aria-label={getLanguage()==="fa"?"معنی‌ها و خوانش‌های بیشتر":"More meanings & readings"} title={getLanguage()==="fa"?"معنی‌ها و خوانش‌های بیشتر":"More meanings & readings"} aria-haspopup="dialog" aria-expanded={referenceInfoOpen} aria-controls="learning-reference-info" onClick={()=>setReferenceInfoOpen(value=>!value)}><UiIcon name="info" size={16}/><span>{getLanguage()==="fa"?"معنی‌ها و خوانش‌های بیشتر":"More meanings & readings"}</span></button>:null}
-                    </div>
-                    <div className="learning-back-detail-grid">
-                      <section className="learning-back-readings-block" aria-label={t("readings")}>
-                        <div className="readings-header"><span>{t("readings")}</span><button className="reading-toggle" type="button" aria-pressed={hiraganaReadings} onClick={()=>setHiraganaReadings(v=>!v)}>{hiraganaReadings?t("showKatakana"):t("showHiragana")}</button></div>
-                        <div className="readings learning-back-readings"><Reading title="On’yomi" values={displayedOn}/><Reading title="Kun’yomi" values={displayedKun}/></div>
-                      </section>
-                      <div className="learning-back-support-column">
-                        {examplesLoading?(
-                          <section className="learning-back-quick-example is-loading" aria-label={t("vocabularyExamples")} aria-busy="true" role="status">
-                            <span className="learning-back-quick-example-label">{t("vocabularyExamples")}</span>
-                            <small className="learning-back-example-status">{getLanguage()==="fa"?"در حال بارگذاری مثال‌های واژگانی…":"Loading vocabulary examples…"}</small>
-                          </section>
-                        ):!examplesError&&displayExamples[0]?.word?(
-                          <section className="learning-back-quick-example" aria-label={t("vocabularyExamples")}>
-                            <span className="learning-back-quick-example-label">{t("vocabularyExamples")}</span>
-                            <div className="learning-back-quick-example-row">
-                              <div className="learning-back-quick-example-copy">
-                                <span className="learning-back-quick-example-main" lang="ja" dir="ltr">{[displayExamples[0].word,displayExamples[0].reading].filter(Boolean).join(" · ")}</span>
-                                {displayExamples[0].meaning?<small className="learning-back-quick-example-meaning" lang={displayExamples[0].meaningLanguage&&displayExamples[0].meaningLanguage!=="unknown"?displayExamples[0].meaningLanguage:"en"} dir="auto">{displayExamples[0].meaning}</small>:null}
-                                {displayExamples[0].meaning?<small className="example-source-label" lang={getLanguage()}>{displayExamples[0].reviewStatus==="verified"?t("verifiedSourceExample"):displayExamples[0].reviewStatus==="unreviewed"?t("unreviewedSourceExample"):t("sourceExampleReviewUnknown")}</small>:null}
-                              </div>
-                              {displayExamples[0].reading?<Audio value={displayExamples[0].reading} label={t("playWordPronunciation")}/>:null}
-                            </div>
-                          </section>
-                        ):null}
-                        <div className="learning-back-identity-visual" aria-busy={!visualStructureReady}>
-                          <KanjiStructurePreview
-                            character={card.character??""}
-                            info={visualStructureInfo}
-                            ready={visualStructureReady}
-                            language={getLanguage()}
-                            onOpen={()=>setStructureDialogOpen(true)}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            {hasExamplesPage?<div className={"learning-back-page"+(backPage===1?" active":"")} aria-label={t("vocabularyExamples")} aria-hidden={backPage!==1} inert={backPage!==1}>
-              <div className="learning-back-scroll">
-                <div className="examples compact-examples" aria-busy={examplesLoading}>
-                  <h3>{t("vocabularyExamples")}</h3>
-                  {examplesLoading ? <div className="learning-examples-status" role="status">{getLanguage()==="fa"?"در حال بارگذاری مثال‌های واژگانی…":"Loading vocabulary examples…"}</div> : null}
-                  {!examplesLoading && examplesError ? (
-                    <div className="learning-examples-error" role="alert">
-                      <span>{getLanguage()==="fa"?"بارگذاری مثال‌های واژگانی ناموفق بود.":"Vocabulary examples could not be loaded."}</span>
-                      <button className="button secondary" type="button" onClick={()=>setExamplesRetryKey(value=>value+1)}>{t("tryAgain")}</button>
-                    </div>
-                  ) : null}
-                  {!examplesLoading && !examplesError && !displayExamples.length ? <p className="learning-examples-empty">{getLanguage()==="fa"?"برای این کانجی مثال واژگانی در دسترس نیست.":"No vocabulary examples are available for this kanji."}</p> : null}
-                  {!examplesLoading && !examplesError ? visibleExamples.map((e,i)=><div className="example-row" key={(e.word??"")+"-"+i}><span className="example-content"><span className="example-main" lang="ja" dir="ltr">{[e.word,e.reading].filter(Boolean).join(" · ")}</span>{e.meaning?<small className="example-meaning" lang={e.meaningLanguage&&e.meaningLanguage!=="unknown"?e.meaningLanguage:"en"} dir={e.meaningLanguage==="fa"||e.meaningLanguage==="ja"?"auto":"ltr"}>{e.meaning}</small>:null}{e.meaning?<small className="example-source-label" lang={getLanguage()}>{e.reviewStatus==="verified"?t("verifiedSourceExample"):e.reviewStatus==="unreviewed"?t("unreviewedSourceExample"):t("sourceExampleReviewUnknown")}</small>:null}</span>{e.reading?<Audio value={e.reading} label={t("playWordPronunciation")}/>:null}</div>) : null}
-                  {!examplesLoading && !examplesError && displayExamples.length>4 ? <button className="button secondary learning-example-expand" type="button" aria-expanded={examplesExpanded} onClick={()=>setExamplesExpanded(value=>!value)}>{examplesExpanded?learningCopy("showFewerExamples",getLanguage()):learningCopy("showMoreExamples",getLanguage())}</button> : null}
-                </div>
-              </div>
-            </div>:null}
-            <div className={"learning-back-page"+(backPage===(hasExamplesPage?2:1)?" active":"")} aria-label={t("personalMnemonic")} aria-hidden={backPage!==(hasExamplesPage?2:1)} inert={backPage!==(hasExamplesPage?2:1)}>
-              <div className="learning-back-scroll">
-                <div className="mnemonic-page">
-                  <MnemonicSupportPanel support={mnemonicSupport} language={getLanguage()} character={card.character??""} isNew={Boolean(card.isNew)} hintStage={mnemonicHintStage} hintFocus={mnemonicHintFocus}/>
-                  <section className={"mnemonic-tool"+(personalMnemonic?" has-value":"")} aria-label={t("personalMnemonic")}>
-                      {!mnemonicEditing&&preparedMnemonic&&mnemonicHintPlan.preparedMode!=="hidden"?
-                        mnemonicHintPlan.preparedMode==="expanded"?
-                          <div className="mnemonic-prepared" data-mnemonic-source={preparedMnemonic.source}>
-                            <div className="mnemonic-prepared-copy">
-                              <strong>{preparedMnemonicSourceLabel(preparedMnemonic.source)}</strong>
-                              <p>{getLanguage()==="fa"?preparedMnemonic.fa:preparedMnemonic.en}</p>
-                            </div>
-                            {personalMnemonic===(getLanguage()==="fa"?preparedMnemonic.fa:preparedMnemonic.en)
-                              ? null
-                              : preparedMnemonic.source==="curated"
-                                ? <button className="button secondary mnemonic-prepared-use" type="button" disabled={mnemonicBusy} onClick={()=>void handleUsePreparedMnemonic()}>
-                                    {mnemonicBusy?"…":t("useMnemonic")}
-                                  </button>
-                                : <button className="button secondary mnemonic-prepared-use" type="button" disabled={mnemonicBusy} onClick={()=>{
-                                    setMnemonicError("");
-                                    setMnemonicDraft(personalMnemonic);
-                                    setMnemonicEditing(true);
-                                    
-                                  }}>
-                                    {t("makeMnemonicYourOwn")}
-                                  </button>}
-                          </div>
-                        :
-                          <details className="mnemonic-prepared mnemonic-prepared-collapsed" data-mnemonic-source={preparedMnemonic.source}>
-                            <summary className="mnemonic-prepared-summary">
-                              <strong>{t("memoryAid")}</strong>
-                              <span>{preparedMnemonicSourceLabel(preparedMnemonic.source)}</span>
-                            </summary>
-                            <div className="mnemonic-prepared-details">
-                              <p>{getLanguage()==="fa"?preparedMnemonic.fa:preparedMnemonic.en}</p>
-                              {personalMnemonic===(getLanguage()==="fa"?preparedMnemonic.fa:preparedMnemonic.en)
-                                ? null
-                                : preparedMnemonic.source==="curated"
-                                  ? <button className="button secondary mnemonic-prepared-use" type="button" disabled={mnemonicBusy} onClick={()=>void handleUsePreparedMnemonic()}>
-                                      {mnemonicBusy?"…":t("useMnemonic")}
-                                    </button>
-                                  : <button className="button secondary mnemonic-prepared-use" type="button" disabled={mnemonicBusy} onClick={()=>{
-                                      setMnemonicError("");
-                                      setMnemonicDraft(personalMnemonic);
-                                      setMnemonicEditing(true);
-                                      
-                                    }}>
-                                      {t("makeMnemonicYourOwn")}
-                                    </button>}
-                            </div>
-                          </details>
-                        :null}
-                      <button
-                        className="button secondary mnemonic-action"
-                        type="button"
-                        aria-label={personalMnemonic?t("editMnemonic"):t("personalMnemonic")}
-                        title={t("personalMnemonic")}
-                        aria-expanded={mnemonicEditing}
-                        aria-controls="personal-mnemonic-editor"
-                        onClick={()=>{
-                          setBackPage(hasExamplesPage?2:1);
-                          setMnemonicError("");
-                          setMnemonicDraft(personalMnemonic);
-                          setMnemonicEditing(value=>!value);
-                        }}
-                      >
-                        <UiIcon name="writing" size={16}/><span>{personalMnemonic?t("editMnemonic"):t("personalMnemonic")}</span>
-                      </button>
-                      {personalMnemonic&&!mnemonicEditing?<div className="mnemonic-saved"><UiIcon name="mnemonic" size={17}/><p id="personal-mnemonic-title">{personalMnemonic}</p></div>:null}
-
-                    </section>
-                </div>
-              </div>
-            </div>
-            <div className={"learning-back-page"+(backPage===(hasExamplesPage?3:2)?" active":"")} aria-label={t("strokeOrder")} aria-hidden={backPage!==(hasExamplesPage?3:2)} inert={backPage!==(hasExamplesPage?3:2)}>
-              <div className="learning-back-scroll">
-                <div className="stroke-page">{card.character&&revealed&&backPage===(hasExamplesPage?3:2)?<StrokeOrderViewer character={card.character} language={getLanguage()}/>:null}</div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <LearningCardBack
+          character={card.character??""}
+          language={getLanguage()}
+          primaryMeanings={primaryMeanings}
+          secondaryMeanings={secondaryMeanings}
+          meaningLanguage={meaningLanguage}
+          meaningFallbackLabel={meaningFallbackLabel}
+          onReadings={displayedOn}
+          kunReadings={displayedKun}
+          example={example}
+          examplesLoading={!examplesResolved}
+          examplesError={examplesError}
+          onRetryExamples={()=>setExamplesRetryKey(value=>value+1)}
+          onOpenDictionary={onOpenDictionary}
+          renderAudio={(value,label)=><Audio value={value} label={label}/>}
+        />
         <div className="learning-back-footer">
-          {backPageCount>1?<div className="learning-back-page-nav" role="group" aria-label={t("cardPage")}>
-            <button className={"learning-back-page-shortcut"+(backPage===0?" active":"")} type="button" aria-label={t("meaningAndStructure")} title={t("meaningAndStructure")} aria-current={backPage===0?"page":undefined} onClick={()=>jumpToBackPage(0)}>
-              <UiIcon name="learning" size={18}/>
-            </button>
-            {hasExamplesPage?<button className={"learning-back-page-shortcut"+(backPage===1?" active":"")} type="button" aria-label={t("vocabularyExamples")} title={t("vocabularyExamples")} aria-current={backPage===1?"page":undefined} onClick={()=>!examplesLoading&&jumpToBackPage(1)} disabled={examplesLoading}>
-              <UiIcon name="reading" size={18}/>
-            </button>:null}
-            <button className={"learning-back-page-shortcut"+(backPage===(hasExamplesPage?2:1)?" active":"")} type="button" aria-label={t("personalMnemonic")} title={t("personalMnemonic")} aria-current={backPage===(hasExamplesPage?2:1)?"page":undefined} onClick={()=>jumpToBackPage(hasExamplesPage?2:1)}>
-              <UiIcon name="mnemonic" size={18}/>
-            </button>
-            <button className={"learning-back-page-shortcut"+(backPage===(hasExamplesPage?3:2)?" active":"")} type="button" aria-label={t("strokeOrder")} title={t("strokeOrder")} aria-current={backPage===(hasExamplesPage?3:2)?"page":undefined} onClick={()=>jumpToBackPage(hasExamplesPage?3:2)}>
-              <UiIcon name="writing" size={18}/>
-            </button>
-            <span className="pager-current" aria-live="polite">
-              {t("pageOf").replace("{page}",fa(backPage+1)).replace("{total}",fa(backPageCount))}
-            </span>
-          </div>:null}
           <p className="rating-prompt">{learningCopy("rateRecall",getLanguage())}</p>
           <div className="rating-grid">{ratingOptions().map(([r,l])=><button className={"button rating rating-"+r.toLowerCase()} key={r} type="button" dir={getLanguage()==="fa"?"rtl":"ltr"} disabled={Boolean(busy)} onClick={()=>handleRate(r)}><span className="rating-label">{l}</span><small className="rating-interval">{formatReviewInterval(card.ratingPreviews?.[r])}</small></button>)}</div>
         </div>
-          <dialog hidden={!referenceInfoOpen} ref={referenceInfoDialogRef} id="learning-reference-info" className="dialog secondary-page-dialog learning-reference-dialog" aria-labelledby="learning-reference-info-title">
-          <div className="learning-reference-dialog-head">
-            <h2 id="learning-reference-info-title">{getLanguage()==="fa"?"معنی‌ها و خوانش‌های بیشتر":"More meanings & readings"}</h2>
-            <button className="dialog-close" type="button" aria-label={t("close")} title={t("close")} onClick={closeReferenceInfo}>×</button>
-          </div>
-          <div className="dialog-grid learning-reference-info-grid">
-            {referenceMeanings.length?<div className="stat-row"><span>{t("meaning")}</span><strong lang={meaningLanguage}>{referenceMeanings.join(" · ")}</strong></div>:null}
-            {referenceOn.length?<div className="stat-row"><span>On’yomi</span><strong lang="ja">{referenceOn.join(" · ")}</strong></div>:null}
-            {referenceKun.length?<div className="stat-row"><span>Kun’yomi</span><strong lang="ja">{referenceKun.join(" · ")}</strong></div>:null}
-          </div>
-        </dialog>
-        {structureDialogOpen ? (
-          <Suspense fallback={null}>
-            <KanjiStructureDialog
-              open={structureDialogOpen}
-              onClose={closeStructureDialog}
-              character={card.character??""}
-              info={visualStructureInfo}
-              language={getLanguage()}
-            />
-          </Suspense>
-        ) : null}
-        <dialog hidden={!mnemonicEditing} ref={mnemonicDialogRef} id="personal-mnemonic-editor" className="dialog secondary-page-dialog mnemonic-edit-dialog" aria-labelledby="personal-mnemonic-editor-title">
-          <button className="dialog-close" type="button" aria-label={t("close")} title={t("close")} disabled={mnemonicBusy} onClick={closeMnemonicEditor}>×</button>
-          <h2 id="personal-mnemonic-editor-title">{getLanguage()==="fa"?"ویرایش یادسپار شخصی":"Edit personal mnemonic"}</h2>
-          <p className="secondary-surface-dialog-hint">{getLanguage()==="fa"?"یادسپار شخصی تا ۶۰۰ نویسه ذخیره می‌شود. لغو یا بستن پنجره تغییرات ذخیره‌نشده را کنار می‌گذارد.":"Personal mnemonics are limited to 600 characters. Cancel or close to discard unsaved changes."}</p>
-          <div className="mnemonic-editor">
-            <div className="mnemonic-editor-heading"><strong>{t("personalMnemonic")}</strong><span aria-live="polite">{fa(mnemonicDraft.length)}/{fa(600)}</span></div>
-            <textarea id="personal-mnemonic-textarea" autoFocus value={mnemonicDraft} rows={7} maxLength={600} onChange={e=>setMnemonicDraft(e.target.value)} placeholder={t("mnemonicPlaceholder")} aria-label={t("mnemonicPlaceholder")} />
-            <div className="mnemonic-editor-footer">
-              <span aria-hidden="true"></span>
-              <div className="actions">
-                <button className="button secondary" type="button" disabled={mnemonicBusy} onClick={closeMnemonicEditor}>{t("cancel")}</button>
-                <button className="button primary" type="button" disabled={mnemonicBusy||(!personalMnemonic&&mnemonicDraft.trim().length===0)} onClick={()=>void handleSaveMnemonic()}>{mnemonicBusy?t("saving"):t("saveMnemonic")}</button>
-              </div>
-            </div>
-            {mnemonicError?<p className="mnemonic-error" role="alert">{mnemonicError}</p>:null}
-          </div>
-        </dialog>
       </div>
     </div>
-  </section>
+  </section>;
 }
+
 function Reading({title,values}:{title:string;values:string[]}){return <div className="reading"><span>{title}</span><strong><bdi lang="ja" dir="ltr">{values.length?values.join(" · "):"—"}</bdi></strong>{values[0]?<Audio value={values[0]} label={t("playReading")+" "+title}/>:null}</div>}
 function Stimulus({ex}:{ex:NonNullable<Snapshot["exercise"]>}){
   const s=ex.stimulus??{};if(s.kind==="meaning")return <div className="stimulus meaning-stimulus"><small>{t("meaning")}</small><strong>{text(s.primary??ex.prompt)}</strong></div>;
@@ -1257,7 +803,7 @@ function App(){
     />
     
   )
-) : snapshot?.learning?.active ? <Learning card={snapshot.learning} snapshot={snapshot} busy={busy} onReveal={()=>void action(revealLearning)} onRate={r=>void action(async()=>{const ok=await rateLearning(r);if(ok)setSessionFeedbackVisible(true);setExperience("review")})}/> : snapshot&&topicStudyLabel?<section className="surface empty-state topic-session-complete"><p className="eyebrow red">{learningCopy("topicSessionLabel",language)}</p><h2>{learningCopy("topicSessionComplete",language)}</h2><p>{learningCopy("topicSessionCompleteHint",language)}</p><button className="button primary" type="button" onClick={()=>{void action(async()=>{await startLearningExperience();await clearTransient()})}}>{learningCopy("backToRecommended",language)}</button></section>:snapshot?<section className="surface empty-state"><h2>{t("noSession")}</h2><p>{t("startExercise")}</p><button className="button primary" type="button" onClick={()=>{void action(startExercise)}}>{t("startExercise")}</button></section>:<LoadingLearning/>}
+) : snapshot?.learning?.active ? <Learning card={snapshot.learning} busy={busy} onReveal={()=>void action(revealLearning)} onRate={r=>void action(async()=>{const ok=await rateLearning(r);if(ok)setSessionFeedbackVisible(true);setExperience("review")})} onOpenDictionary={()=>{if(snapshot.learning?.character){setDictionaryLookupCharacter(snapshot.learning.character);setExperience("dictionary");}}}/> : snapshot&&topicStudyLabel?<section className="surface empty-state topic-session-complete"><p className="eyebrow red">{learningCopy("topicSessionLabel",language)}</p><h2>{learningCopy("topicSessionComplete",language)}</h2><p>{learningCopy("topicSessionCompleteHint",language)}</p><button className="button primary" type="button" onClick={()=>{void action(async()=>{await startLearningExperience();await clearTransient()})}}>{learningCopy("backToRecommended",language)}</button></section>:snapshot?<section className="surface empty-state"><h2>{t("noSession")}</h2><p>{t("startExercise")}</p><button className="button primary" type="button" onClick={()=>{void action(startExercise)}}>{t("startExercise")}</button></section>:<LoadingLearning/>}
               {!showExercise?(snapshot?<SessionFeedback snapshot={snapshot} visible={sessionFeedbackVisible}/>:null):null}        {!showExercise?(snapshotHydrated&&snapshot?<DailySummary snapshot={snapshot}/>:<LoadingSummary/>):null}
               {!showExercise?(snapshotHydrated&&snapshot?.dailyGoal?<section className="surface goal"><div className="goal-top" data-celebrated={snapshot.dailyGoal.celebrated?"true":"false"}><strong>{t("dailyGoal")}: {fa(snapshot.dailyGoal.completed??0)}/{fa(snapshot.dailyGoal.target??0)}</strong><span>{snapshot.dailyGoal.celebrated?"🎉 "+t("completed"):""}</span></div><Progress value={pct(snapshot.dailyGoal.progress)} label={t("dailyGoal")}/></section>:<LoadingGoal/>):null}
               {!showExercise?(snapshotHydrated&&snapshot?.upcomingReviews?.length?<details className="surface upcoming"><summary>{t("upcomingReviews")}</summary><div className="upcoming-body">{snapshot.upcomingReviews.map(r=><div className="upcoming-row" key={r.character+r.dueAt}><strong lang="ja">{r.character}</strong><span>{new Date(r.dueAt).toLocaleString(language==="fa"?"fa-IR":"en-US",{dateStyle:"medium",timeStyle:"short"})}</span></div>)}</div></details>:snapshot?<></>:<LoadingUpcoming/>):null}

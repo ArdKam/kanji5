@@ -232,10 +232,6 @@ export function DictionaryKanjiCard({
           ? (language === "fa" ? "حذف از کانجی‌های ذخیره‌شده" : "Remove from Saved Kanji")
           : (language === "fa" ? "ذخیرهٔ کانجی" : "Save Kanji")}</span>
       </button>
-      <div className="dictionary-stroke-order-wrap" style={{ display: "grid", gap: 7 }}>
-        <h3 className="dictionary-stroke-order-heading" style={{ margin: 0, paddingInline: 2, color: "var(--mute)", fontSize: 12, fontWeight: 800, lineHeight: 1.3 }}>{t("strokeOrder", language)}</h3>
-        <StrokeOrderViewer character={item.character} language={language} mode="dictionary-loop" />
-      </div>
       <div className="readings-header dictionary-readings-header"><span>{t("reading", language)}</span></div>
       <div className="readings learning-back-readings dictionary-readings">
         <DictionaryReading title="On’yomi" values={item.on} language={language} />
@@ -294,6 +290,10 @@ export function DictionaryKanjiCard({
           aria-labelledby="dictionary-section-tab-writing"
           tabIndex={0}
         >
+          <div className="dictionary-stroke-order-wrap" style={{ display: "grid", gap: 7 }}>
+            <h3 className="dictionary-stroke-order-heading" style={{ margin: 0, paddingInline: 2, color: "var(--mute)", fontSize: 12, fontWeight: 800, lineHeight: 1.3 }}>{t("strokeOrder", language)}</h3>
+            <StrokeOrderViewer character={item.character} language={language} mode="dictionary-loop" />
+          </div>
           <HandwritingPractice
             character={item.character}
             language={language}

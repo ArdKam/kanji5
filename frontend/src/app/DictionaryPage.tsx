@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber, t, type Language } from "./i18n";
-import { getVisualStructureInfo, getMnemonic, listKanji, listKanjiBookmarks, setKanjiBookmark, saveMnemonic, type KanjiCatalogItem } from "./engine";
+import { getVisualStructureInfo, getVocabulary, getMnemonic, listKanji, listKanjiBookmarks, setKanjiBookmark, saveMnemonic, type KanjiCatalogItem } from "./engine";
+import { buildMnemonicSupport, type MnemonicSupport } from "./mnemonic-support";
+import { MnemonicSupportPanel } from "./MnemonicSupport";
 import type { PreparedMnemonic } from "./mnemonic-library";
 import { DictionaryKanjiCard } from "./DictionaryKanjiCard";
 import topicData from "./kanji-topics.json";
@@ -62,32 +64,46 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
   const [personalMnemonic, setPersonalMnemonic] = useState("");
   const [mnemonicBusy, setMnemonicBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [mnemonicSupport, setMnemonicSupport] = useState<MnemonicSupport | null>(null);
 
   useEffect(() => {
     let active = true;
     setSuggestion(null);
     setPersonalMnemonic("");
+    setMnemonicSupport(null);
     setStatus("");
-    void import("./prepared-mnemonic-core").then(({ buildPreparedMnemonic }) => {
-      if (!active) return;
-      setSuggestion(buildPreparedMnemonic(item));
-      return Promise.all([
-        getVisualStructureInfo(item.character).then(info => buildPreparedMnemonic(item, info.available ? info.components.map(component => component.character) : [])).catch(() => buildPreparedMnemonic(item)),
-        getMnemonic(item.character).catch(() => ({ text: "" })),
-      ]);
-    }).then(result => {
-      if (!active || !result) return;
-      const [prepared, saved] = result;
-      setSuggestion(prepared);
-      const text = String(saved?.text ?? "");
-      setPersonalMnemonic(text);
-      if (draft === undefined) onDraftChange(text);
-    }).catch(() => {
-      if (!active) return;
-      setSuggestion(null);
-    });
+    void (async () => {
+      try {
+        const { buildPreparedMnemonic } = await import("./prepared-mnemonic-core");
+        if (!active) return;
+        setSuggestion(buildPreparedMnemonic(item));
+        const [structure, vocabulary, saved] = await Promise.all([
+          getVisualStructureInfo(item.character).catch(() => null),
+          getVocabulary(item.character).catch(() => null),
+          getMnemonic(item.character).catch(() => ({ text: "" })),
+        ]);
+        if (!active) return;
+        const components = structure?.available ? structure.components.map(component => component.character) : [];
+        setSuggestion(buildPreparedMnemonic(item, components));
+        setMnemonicSupport(buildMnemonicSupport({
+          character: item.character,
+          meanings: item.meanings,
+          on: item.on,
+          kun: item.kun,
+          examples: vocabulary?.items ?? [],
+          components,
+        }));
+        const text = String(saved?.text ?? "");
+        setPersonalMnemonic(text);
+        if (draft === undefined) onDraftChange(text);
+      } catch {
+        if (!active) return;
+        setSuggestion(null);
+      }
+    })();
     return () => { active = false; };
   }, [item.character]);
+
 
   const suggestions = suggestion && (suggestion.fa || suggestion.en) ? [suggestion] : [];
   const curatedText = suggestion?.source === "curated" ? (language === "fa" ? suggestion.fa : suggestion.en) : "";
@@ -111,6 +127,7 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange }: { item:
   };
 
   return (
+    {mnemonicSupport ? <MnemonicSupportPanel support={mnemonicSupport} language={language} character={item.character} hintStage="new" hintFocus="both" /> : null}
     <section className="prepared-mnemonic-panel dictionary-mnemonic-panel" aria-label={t("preparedMnemonics", language)}>
       <div className="prepared-mnemonic-header">
         <div>
