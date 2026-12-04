@@ -7,32 +7,6 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function goToMnemonicPage(card) {
-  const pages = card.locator(".learning-back-page");
-  const count = await pages.count();
-  for (let index = 0; index < count; index += 1) {
-    const page = pages.nth(index);
-    if (await page.locator(".mnemonic-page").count()) {
-      const active = await page.evaluate((el) => el.classList.contains("active"));
-      if (!active) {
-        const current = await card.locator(".learning-back-page.active").evaluate((el) =>
-          Array.from(el.parentElement?.children ?? []).indexOf(el),
-        );
-        const delta = index - current;
-        const button = card.locator(".learning-back-page-nav .learning-back-page-shortcut").nth(index);
-        await button.click();
-      }
-      await expect(page).toHaveClass(/active/);
-      await page.locator(".learning-back-scroll").evaluate(async (el) => {
-        const animations = el.getAnimations({ subtree: true });
-        await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
-      });
-      return;
-    }
-  }
-  throw new Error("Mnemonic page not found");
-}
-
 test("prepared mnemonics and memory bridges are available in the Dictionary", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();

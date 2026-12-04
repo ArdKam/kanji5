@@ -1,7 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type PointerEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { ensureLearningCardStyles } from "./KanjiStructurePreview";
 import { LearningCardBack, type LearningCardExample } from "./LearningCardBack";
-import type { PreparedMnemonic } from "./mnemonic-library";
 import { StatsDialog } from "./StatsDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { PracticeHome } from "./PracticeHome";
@@ -71,7 +70,6 @@ const fa=(v:number)=>formatNumber(v,getLanguage());
 const text=(v:unknown,fallback="—")=>String(v??"").trim()||fallback;
 const pct=(v:number|undefined)=>Math.round(Math.max(0,Math.min(1,Number(v)||0))*100);
 const skillLabel=(key:string)=>({meaning:t("meaning"),reading:t("reading"),production:t("production"),vocabulary:t("vocabulary"),context:t("context")} as Record<string,string>)[key]??text(key);
-const preparedMnemonicSourceLabel=(source:PreparedMnemonic["source"])=>source==="curated"?t("preparedMnemonicCurated"):(getLanguage()==="fa"?"یادسپار تولیدشده":"Generated mnemonic");
 const modalityLabel=(modality:string,stage:string)=>{
   if(stage==="introduction")return t("contentExposureModality");
   if(modality==="revealed_self_report")return t("revealedSelfReportModality");
@@ -86,8 +84,6 @@ const languageSafeContentUnavailable=(mode:string)=>getLanguage()==="fa"?(mode==
 function Progress({value,label}:{value:number;label:string}){return <div className="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}><span style={{width:Math.max(0,Math.min(100,value))+"%"}}/></div>}
 function Audio({value,label}:{value:string;label:string}){const unsupported=typeof window.speechSynthesis?.speak!=="function"||typeof window.SpeechSynthesisUtterance!=="function";return <button className="audio-button" type="button" disabled={unsupported} aria-label={unsupported?t("audioUnavailable"):label} onClick={()=>{if(unsupported)return;const u=new SpeechSynthesisUtterance(value);u.lang="ja-JP";u.rate=.85;window.speechSynthesis.cancel();window.speechSynthesis.speak(u)}}><UiIcon name="audio" /></button>}
 
-const PAGER_AXIS_LOCK_DISTANCE=12;
-const PAGER_AXIS_RATIO=2;
 const ratingOptions=()=>[["Again",t("again")],["Hard",t("hard")],["Good",t("good")],["Easy",t("easy")]] as const;
 
 const formatReviewInterval=(dueAt:string|null|undefined)=>{
