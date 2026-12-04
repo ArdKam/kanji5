@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 
 async function enterLearning(page){
   const todayHome=page.locator('.today-home');
-  if(await todayHome.isVisible().catch(()=>false)){
+  await expect(page.locator('.today-home, #root .learning-card').first()).toBeVisible({timeout:20000});
+  if(await todayHome.isVisible()){
     await page.locator('.experience-nav .experience-tab').nth(0).click();
     await expect(todayHome).toBeHidden({timeout:15000});
   }
