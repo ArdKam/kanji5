@@ -2,10 +2,13 @@ import { test, expect } from "@playwright/test";
 
 async function openReturningHome(page) {
   await page.addInitScript(() => {
+    const seedKey = "__kanji5_today_flow_seeded__";
+    if (sessionStorage.getItem(seedKey) === "1") return;
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem("kanji5-onboarding-v2", "complete");
     localStorage.setItem("kanji5-ui-language", "en");
+    sessionStorage.setItem(seedKey, "1");
   });
   await page.goto("/");
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
