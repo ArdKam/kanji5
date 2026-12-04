@@ -4,9 +4,13 @@ test('Learning, Practice and Dictionary use a persistent Lovable-style bottom sw
   await page.addInitScript(() => localStorage.setItem('kanji5-onboarding-v2','complete'));
   await page.goto('/');
   await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
 
   const nav = page.locator('.experience-nav');
   const tabs = nav.locator('.experience-tab');
+  await tabs.nth(0).click();
+  await expect(page.locator('.today-home')).toBeHidden({timeout:15000});
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
   await expect(nav).toBeVisible();
   await expect(tabs).toHaveCount(3);
 
