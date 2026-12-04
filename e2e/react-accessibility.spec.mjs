@@ -1,6 +1,15 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 
+async function enterLearning(page){
+  const todayHome=page.locator('.today-home');
+  if(await todayHome.isVisible().catch(()=>false)){
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
+}
+
 async function clean(page){
   await page.goto('/');
   await page.evaluate(()=>{
@@ -33,6 +42,8 @@ for(const viewport of [
 
 test('React presentation meets core keyboard, focus, motion and touch-target accessibility checks with current rendered controls', async ({page})=>{
   await clean(page);
+  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
+  await enterLearning(page);
 
   const semantics=await page.evaluate(()=>({
     skipHref:document.querySelector('.skip-link')?.getAttribute('href'),
@@ -152,6 +163,7 @@ test('learning card reveal moves focus out of the aria-hidden face and emits no 
   });
 
   await clean(page);
+  await enterLearning(page);
 
   const reveal=page.locator('#root .learning-card-front .button.primary.wide');
   try {
@@ -192,6 +204,7 @@ test('changing the learning-card information page clears focus before hiding the
   });
 
   await clean(page);
+  await enterLearning(page);
   const card=page.locator('#root .learning-card');
   await card.getByRole('button',{name:'نمایش معنی و خوانش‌ها'}).click();
   await expect(card.locator('.learning-back-page.active')).toBeVisible();
@@ -219,6 +232,7 @@ test('rating a revealed learning card clears focus before the back face is hidde
   });
 
   await clean(page);
+  await enterLearning(page);
   const card=page.locator('#root .learning-card');
   await card.getByRole('button',{name:'نمایش معنی و خوانش‌ها'}).click();
   await expect(card).toHaveClass(/is-revealed/,{timeout:10000});
@@ -294,6 +308,7 @@ test('learning-card Stroke Order is permanently open and has no accordion trigge
   await clean(page);
   await page.addInitScript(()=>localStorage.setItem("kanji5-ui-language","en"));
   await page.reload();
+  await enterLearning(page);
   const card=page.locator("#root .learning-card");
   await expect(card).toBeVisible({timeout:20000});
   await card.getByRole("button",{name:"Reveal meaning & readings"}).click();
