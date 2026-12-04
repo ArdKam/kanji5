@@ -156,8 +156,8 @@ const afterUnlockMarker = projectReadingProgression([firstTrack, secondTrack], p
 assert.deepEqual(afterUnlockMarker.newlyUnlockedTrackIds, []);
 assert.equal(afterUnlockMarker.currentTrackId, second.id);
 
-const secondExample = second.examples[0];
-const secondExampleId = makeReadingExampleEvidenceId(second.id, secondExample.vocabularyContentId);
+const secondTrackExample = second.examples[0];
+const secondExampleId = makeReadingExampleEvidenceId(second.id, secondTrackExample.vocabularyContentId);
 const beforeAssisted = store.get("reading", secondExampleId);
 store.recordOutcome({
   mode: "reading",
