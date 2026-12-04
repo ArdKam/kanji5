@@ -78,6 +78,26 @@ test("completed sessions show a defensible summary and an explicit stop option",
   await expect(page.locator(".today-home")).toBeVisible();
 });
 
+test("a persisted Learning session resumes into Learning rather than Practice", async ({ page }) => {
+  await openReturningHome(page);
+  await page.locator(".experience-nav").getByRole("button", { name: "Learning", exact: true }).click();
+  await expect(page.locator(".today-home")).toBeHidden();
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
+  const sessionId = await page.evaluate(() => window.__KANJI5_V16_SESSION_API__?.getSession?.().sessionId);
+  expect(sessionId).toBeTruthy();
+
+  await page.reload();
+  await expect(page.locator(".today-home")).toBeVisible({ timeout: 20000 });
+  await expect(page.locator(".today-home-primary")).toHaveText("Resume session");
+  await page.locator(".today-home-primary").click();
+  await expect(page.locator(".today-home")).toBeHidden();
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
+  await expect.poll(async () => page.evaluate(() => {
+    const session = window.__KANJI5_V16_SESSION_API__?.getSession?.();
+    return { experience: session?.experience, sessionId: session?.sessionId };
+  })).toEqual({ experience: "review", sessionId });
+});
+
 test("a persisted Practice session resumes into Practice rather than Learning", async ({ page }) => {
   await openReturningHome(page);
   await page.locator(".experience-nav").getByRole("button", { name: "Practice", exact: true }).click();
