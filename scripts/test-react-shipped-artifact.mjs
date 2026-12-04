@@ -42,12 +42,16 @@ console.log("Shipped React JS contains a valid VocabularyExamples character refe
 if(/data-kanji5-account-injected/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_CONTAINS_EMBEDDED_FALLBACK_PATCH");
 console.log("Shipped React JS parses as valid JavaScript.");
 
-if(!/learning-answer-layout/.test(reactJs)||!/learning-answer-dictionary-link/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SIMPLIFIED_LEARNING_ANSWER_SURFACE");
-if(!/overflow-y:auto/.test(reactJs)||!/overscroll-behavior:contain/.test(reactJs)||!/scrollIntoView/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_LEARNING_ANSWER_SCROLL_BEHAVIOR");
-console.log("Shipped React JS contains the simplified scrollable Learning answer surface.");
-if(/\\.learning-card\\[data-card-density=dense\\] \\\\.learning-answer-layout\\{[^}]*grid-template-columns:minmax\\\\(0,1fr\\\\) minmax\\\\(0,1fr\\\\)/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_CONTAINS_DENSE_TWO_COLUMN_ANSWER_LAYOUT");
-if(!/learning-answer-layout/.test(reactJs)||!/learning-back-footer/.test(reactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SINGLE_SURFACE_REVIEW_LAYOUT");
-console.log("Shipped React JS contains the single-surface Learning answer and review footer.");
+const reactAssetDirectory="react-dist/assets";
+const lazyReactJs=fs.existsSync(reactAssetDirectory)
+  ? fs.readdirSync(reactAssetDirectory).filter(name=>/\.js$/.test(name)).map(name=>fs.readFileSync(reactAssetDirectory+"/"+name,"utf8"))
+  : [];
+const allReactJs=[reactJs,...lazyReactJs].join("\n");
+if(!/learning-answer-layout/.test(allReactJs)||!/learning-answer-dictionary-link/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SIMPLIFIED_LEARNING_ANSWER_SURFACE");
+if(!/overflow-y:auto/.test(allReactJs)||!/overscroll-behavior:contain/.test(allReactJs)||!/scrollIntoView/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_LEARNING_ANSWER_SCROLL_BEHAVIOR");
+if(!/\\.learning-card-back \\.learning-answer-layout\\s*\\{/.test(allReactJs)||!/\\.learning-card-back \\.learning-back-footer/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SINGLE_SURFACE_REVIEW_LAYOUT");
+if(/\\.learning-card\\[data-card-density=dense\\] \\.learning-answer-layout\\{[^}]*grid-template-columns:minmax\\(0,1fr\\) minmax\\(0,1fr\\)/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_CONTAINS_DENSE_TWO_COLUMN_ANSWER_LAYOUT");
+console.log("Shipped React JS and lazy CSS chunks contain the single scrollable Learning answer and review footer.");
 
 const reactEntry=fs.readFileSync("react-entry.js","utf8");
 if(!/function showReactBootFailure/.test(reactEntry) || !/required application file could not be loaded/.test(reactEntry) || !/removeAttribute\('aria-hidden'\)/.test(reactEntry)) throw new Error("REACT_ENTRY_MISSING_ACTIONABLE_BOOT_FAILURE");
