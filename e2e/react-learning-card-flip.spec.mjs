@@ -89,6 +89,16 @@ async function goToBackPage(page, card, targetIndex) {
   await expect(card.locator(".learning-back-page.active")).toHaveCount(1);
 }
 
+async function enterLearning(page) {
+  await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+  const todayHome = page.locator(".today-home");
+  if (await todayHome.isVisible().catch(() => false)) {
+    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    await expect(todayHome).toBeHidden({ timeout: 15000 });
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
+}
+
 async function revealLearningCard(page, language = "fa", theme = null) {
   await page.addInitScript(({ value, theme: themeValue }) => {
     localStorage.setItem("kanji5-ui-language", value);
@@ -97,6 +107,7 @@ async function revealLearningCard(page, language = "fa", theme = null) {
   }, { value: language, theme });
   await page.goto("/");
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+  await enterLearning(page);
   const card = page.locator("#root .learning-card");
   await expect(card).toBeVisible({ timeout: 10000 });
   const revealButton = page.getByRole("button", { name: /(نمایش (پاسخ|اطلاعات کانجی|معنی و خوانش‌ها)|Reveal meaning & readings|Show (answer|kanji information))/ });
@@ -140,6 +151,7 @@ test("front-side recall cue remains legible and correctly ordered across theme a
         localStorage.setItem("kanji5-onboarding-v2", "complete");
       }, { language: scenario.language, theme: scenario.theme });
       await page.goto("/");
+      await enterLearning(page);
       const card = page.locator("#root .learning-card");
       await expect(card).toBeVisible({ timeout: 20000 });
       await expect(page.locator("html")).toHaveAttribute("data-theme", scenario.theme);
@@ -338,6 +350,7 @@ test("Learning card styles are ready before reveal and the flip preserves intera
   ]) {
     await page.setViewportSize(scenario.viewport);
     await page.goto("/?rinemi-test-language=" + scenario.language);
+    await enterLearning(page);
 
     const card = page.locator("#root .learning-card");
     await expect(card).toBeVisible({ timeout: 20000 });
@@ -465,6 +478,7 @@ test("Learning card remains interactive when reduced motion is requested", async
     localStorage.setItem("kanji5-onboarding-v2", "complete");
   });
   await page.goto("/");
+  await enterLearning(page);
   const card = page.locator("#root .learning-card");
   await expect(card).toBeVisible({ timeout: 20000 });
   const reveal = page.getByRole("button", { name: /(نمایش (پاسخ|اطلاعات کانجی|معنی و خوانش‌ها)|Reveal meaning & readings|Show (answer|kanji information))/ });
@@ -508,6 +522,7 @@ test("Learning meaning and structure stay reachable in compact and landscape lay
   ]) {
     await page.setViewportSize(scenario.viewport);
     await page.goto("/?rinemi-test-language=" + scenario.language);
+    await enterLearning(page);
     const card = page.locator("#root .learning-card");
     await expect(card).toBeVisible({ timeout: 20000 });
     const reveal = page.getByRole("button", {
@@ -848,6 +863,7 @@ test("learning card keeps the Stroke Order page directly open", async ({ page })
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem("kanji5-ui-language", "en"));
     await page.goto("/");
+    await enterLearning(page);
     const card = page.locator("#root .learning-card");
     await expect(card).toBeVisible({ timeout: 20000 });
     await card.getByRole("button", { name: "Reveal meaning & readings" }).click();
@@ -1185,6 +1201,7 @@ test("menu sections open as centered tool dialogs on desktop", async ({ page }) 
   await page.addInitScript(() => localStorage.setItem("kanji5-ui-language", "en"));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
+  await enterLearning(page);
   await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 10000 });
 
   for (const tool of ["Stats", "Grammar guide", "Japanese text reader", "Prepared mnemonics", "Settings"]) {
@@ -1230,6 +1247,7 @@ test("tool dialogs remain usable within a narrow mobile viewport", async ({ page
   await page.addInitScript(() => localStorage.setItem("kanji5-ui-language", "en"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await enterLearning(page);
   await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 10000 });
 
   for (const tool of ["Stats", "Grammar guide", "Japanese text reader", "Prepared mnemonics", "Settings"]) {
@@ -1312,6 +1330,7 @@ test("kanji stays centered independently of audio and rating buttons show FSRS i
         localStorage.setItem("kanji5-onboarding-v2", "complete");
       }, language);
       await page.goto("/");
+      await enterLearning(page);
       const card = page.locator("#root .learning-card");
       await expect(card).toBeVisible({ timeout: 20000 });
       const front = card.locator(".learning-card-front");
@@ -1393,6 +1412,7 @@ test("Learning-card vocabulary distinguishes offline failure from a valid empty 
   });
   await page.addInitScript(() => localStorage.setItem("kanji5-ui-language", "en"));
   await page.goto("/");
+  await enterLearning(page);
   const card = page.locator("#root .learning-card");
   await expect(card).toBeVisible({ timeout: 20000 });
   await card.getByRole("button", { name: /Reveal meaning & readings|Show answer|Show kanji information/ }).click();
@@ -1445,6 +1465,7 @@ test("Learning Card review buttons remain tappable and keyboard reachable in com
       });
       await page.goto("/");
       await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+      await enterLearning(page);
 
       const card = page.locator("#root .learning-card");
       await expect(card).toBeVisible({ timeout: 10000 });
