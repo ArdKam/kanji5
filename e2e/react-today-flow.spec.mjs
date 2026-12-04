@@ -71,6 +71,7 @@ test("completed sessions show a defensible summary and an explicit stop option",
   expect(summary).toMatchObject({ attempts: 3, correct: 2, completionStatus: "complete" });
   await expect(page.locator(".session-completion")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("[data-testid=session-completion-correct]")).toHaveText("2 / 3");
+  await expect(page.locator(".session-completion")).toContainText("67%");
 
   await page.getByRole("button", { name: "Stop for now", exact: true }).click();
   await expect(page.locator(".session-completion")).toBeHidden();
