@@ -43,12 +43,11 @@ for(const viewport of [
 test('React presentation meets core keyboard, focus, motion and touch-target accessibility checks with current rendered controls', async ({page})=>{
   await clean(page);
   await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
-  await enterLearning(page);
 
   const semantics=await page.evaluate(()=>({
     skipHref:document.querySelector('.skip-link')?.getAttribute('href'),
-    progressRole:document.querySelector('.progress')?.getAttribute('role'),
-    progressLabel:document.querySelector('.progress')?.getAttribute('aria-label'),
+    progressRole:document.querySelector('.today-home-goal-track, .progress')?.getAttribute('role'),
+    progressLabel:document.querySelector('.today-home-goal-track, .progress')?.getAttribute('aria-label'),
     navLabel:document.querySelector('.experience-nav')?.getAttribute('aria-label'),
     feedbackLive:document.querySelector('.feedback')?.getAttribute('aria-live'),
     feedbackTabIndex:document.querySelector('.feedback')?.getAttribute('tabindex'),
@@ -73,11 +72,13 @@ test('React presentation meets core keyboard, focus, motion and touch-target acc
   await page.emulateMedia({reducedMotion:'reduce'});
   const motion=await page.evaluate(()=>({
     matches:matchMedia('(prefers-reduced-motion: reduce)').matches,
-    progressTransition:getComputedStyle(document.querySelector('.progress > span')).transitionDuration
+    progressTransition:getComputedStyle(document.querySelector('.today-home-goal-track > span, .progress > span')).transitionDuration
   }));
   expect(motion.matches).toBe(true);
   expect(parseFloat(motion.progressTransition)).toBeLessThanOrEqual(0.01);
 
+  // Enter the study surface explicitly; Today remains the first landing surface.
+  await enterLearning(page);
   // Establish the documented education precondition: active recall requires at least one seen kanji.
   const reveal=page.locator('#root .learning-card-front .button.primary.wide');
   await expect(reveal).toBeVisible();
