@@ -33,6 +33,8 @@ let publishRevision=0;
 function runtimePresentationData(now=Date.now(),includeStats=true){
   const app=state.readAppState?.()||{},deck=state.readDeck?.()||[],cards=app.cards&&typeof app.cards==='object'?app.cards:{};
   const settings={...(state.DEFAULTS||{}),...(app.settings||{}),...(state.readSettings?.()||{})};
+  const queueAvailability=window.__KANJI5_V19_REVIEW_BRIDGE__?.getQueueAvailability?.();
+  const availableNewCount=queueAvailability?.ready===true?Math.max(0,Number(queueAvailability.availableNewCount)||0):null;
   let dueCount=0,masteredCount=0;
   const upcoming=[];
   for(const item of deck){
@@ -74,22 +76,22 @@ function runtimePresentationData(now=Date.now(),includeStats=true){
     if(reviewSummary)nonAgainReviews=Math.max(0,Math.min(Number(reviewSummary.totalReviews)||0,Number(reviewSummary.nonAgainReviews)||0));const totalReviews=reviewSummary?Math.max(0,Number(reviewSummary.totalReviews)||0):reviews.length;stats={...baseStats,totalReviews,nonAgainRate:totalReviews?nonAgainReviews/totalReviews:0,leechCount,last7:trimmedDays,masteryDistribution};
   }
   const newCount=Math.min(Math.max(0,Number(app.todayNew)||0),Math.max(1,Number(settings.dailyNew)||5));
-  return {dailySummary:{dueCount,newCount,masteredCount,streak:Number(app.streak?.current)||0},dailyGoal:{completed:Number(app.todayReviewCount)||0,target:Math.max(1,Number(settings.dailyGoal)||20),celebrated:Boolean(app.goalCelebrated)},upcomingReviews:upcoming.slice(0,6),settings,stats};
+  return {dailySummary:{dueCount,newCount,availableNewCount,masteredCount,streak:Number(app.streak?.current)||0},dailyGoal:{completed:Number(app.todayReviewCount)||0,target:Math.max(1,Number(settings.dailyGoal)||20),celebrated:Boolean(app.goalCelebrated)},upcomingReviews:upcoming.slice(0,6),settings,stats};
 }
 function startupPresentationData(){
   const app=state.readAppState?.()||{},deck=state.readDeck?.()||[],cards=app.cards&&typeof app.cards==='object'?app.cards:{};
   const settings={...(state.DEFAULTS||{}),...(app.settings||{}),...(state.readSettings?.()||{})};
   const stats={totalReviews:0,nonAgainRate:0,studiedCount:Object.keys(cards).length,deckSize:deck.length,longestStreak:Number(app.streak?.longest)||0,currentStreak:Number(app.streak?.current)||0,leechCount:0,last7:[],masteryDistribution:{unseen:deck.length,learning:0,attention:0,stable:0,mastered:0,average:0,total:deck.length}};
   return {
-    dailySummary:{dueCount:0,newCount:Math.min(Math.max(0,Number(app.todayNew)||0),Math.max(1,Number(settings.dailyNew)||5)),masteredCount:0,streak:Number(app.streak?.current)||0},
+    dailySummary:{dueCount:0,newCount:Math.min(Math.max(0,Number(app.todayNew)||0),Math.max(1,Number(settings.dailyNew)||5)),availableNewCount:null,masteredCount:0,streak:Number(app.streak?.current)||0},
     dailyGoal:{completed:Number(app.todayReviewCount)||0,target:Math.max(1,Number(settings.dailyGoal)||20),celebrated:Boolean(app.goalCelebrated)},
     upcomingReviews:[],
     settings,
     stats
   };
 }
-function activeSession(){const current=window.__KANJI5_V16_SESSION_API__?.getSession?.();if(current?.started&&!current?.finished)return current;const rows=state.readSessionHistory?.()||[];return[...rows].reverse().find(x=>x?.status==='active')||null}
-function completedSession(){const rows=state.readSessionHistory?.()||[];return[...rows].reverse().find(x=>!x?.status&&x?.modeResults)||null}
+function activeSession(){const current=window.__KANJI5_V16_SESSION_API__?.getSession?.();if(current?.started&&!current?.finished)return{...current,status:'active'};const rows=state.readSessionHistory?.()||[];return[...rows].reverse().find(x=>x?.status==='active')||null}
+function completedSession(){const rows=state.readSessionHistory?.()||[];return[...rows].reverse().find(x=>!x?.status&&(x?.modeResults||Number(x?.reviews)>0||Number(x?.recallAttempts)>0))||null}
 function learner(){return window.__KANJI5_V19_LEARNER_MODEL__?.read?.()||null}
 function loadComponentData(){
   if(componentDataPromise)return componentDataPromise;
@@ -453,6 +455,7 @@ async function startReviewSession(experience='review'){
   else if(session?.start)await session.start();
 }
 async function startLearningSession(){await startReviewSession('review')}
+async function finishSession(){const session=await waitForReviewSessionApi();return Boolean(session?.finish?.())}
 async function startLearningExperience(){await clearCustomStudyFilter();await startReviewSession('review')}
 async function startPracticeExperience(){await startReviewSession('practice')}
 async function startExercise(){
@@ -569,7 +572,7 @@ async function updateSettings(nextValue={}){
   return snapshot();
 }
 async function resetProgress(){const runtime=window.__KANJI5_REVIEW_RUNTIME__;const ok=runtime?.reset?runtime.reset():Boolean(state.reset?.(state.DEFAULTS||{dailyNew:5,retention:.9,maxInterval:36500,dailyGoal:20,leechThreshold:8},state.readDeck?.()||[]));try{sessionStorage.removeItem('v19RecoveryState')}catch(_){window.__KANJI5_V19_SESSION_STORAGE_DEGRADED__=true;}await clearTransient();document.dispatchEvent(new CustomEvent('kanji5:v1.9-progress-reset'));return Boolean(ok)}
-window.__KANJI5_V19_V2_BOUNDARY__=Object.freeze({getStats,getVocabulary,snapshot,startupSnapshot,refreshLearning,revealLearning,rateLearning,setExercise,setFeedback,setAdaptiveReason,clearTransient,updateSettings,resetProgress,getComponentInfo,getVisualStructureInfo,getRadicalInfo,searchKanji,listKanji,listKanjiBookmarks,setKanjiBookmark,listPersonalMnemonics,getMnemonic,saveMnemonic,createBackup:()=>state.portableBackup?.(),restoreBackup:backup=>state.restorePortableBackup?.(backup),setCustomStudyFilter,clearCustomStudyFilter,startCustomStudy,ensureEducationRuntime,startLearningSession,startLearningExperience,startPracticeExperience,startExercise,submitExercise,dontKnowExercise,selfReportProduction,retryExercise,nextExercise,getHandwritingSkill,recordHandwritingGrade});
+window.__KANJI5_V19_V2_BOUNDARY__=Object.freeze({getStats,getVocabulary,snapshot,startupSnapshot,refreshLearning,revealLearning,rateLearning,setExercise,setFeedback,setAdaptiveReason,clearTransient,updateSettings,resetProgress,getComponentInfo,getVisualStructureInfo,getRadicalInfo,searchKanji,listKanji,listKanjiBookmarks,setKanjiBookmark,listPersonalMnemonics,getMnemonic,saveMnemonic,createBackup:()=>state.portableBackup?.(),restoreBackup:backup=>state.restorePortableBackup?.(backup),setCustomStudyFilter,clearCustomStudyFilter,startCustomStudy,ensureEducationRuntime,startLearningSession,finishSession,startLearningExperience,startPracticeExperience,startExercise,submitExercise,dontKnowExercise,selfReportProduction,retryExercise,nextExercise,getHandwritingSkill,recordHandwritingGrade});
 window.__KANJI5_V19_V2_LAST_SNAPSHOT__=null;
 document.dispatchEvent(new CustomEvent('kanji5:v1.9-v2-boundary-ready'));
 if(window.__KANJI5_V19_REVIEW_BRIDGE__)void publishStartupSnapshot();else document.addEventListener('kanji5:v1.9-review-ready',()=>{void publishStartupSnapshot()},{once:true});

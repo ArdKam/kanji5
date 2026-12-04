@@ -10,10 +10,18 @@ const waitForBoundary = async (page) => {
   await expect.poll(async () => page.evaluate(() => Boolean(window.__KANJI5_V19_V2_BOUNDARY__))).toBe(true);
 };
 
+async function enterLearning(page) {
+  const todayHome = page.locator(".today-home");
+  await page.locator(".experience-nav .experience-tab").nth(0).click();
+  await expect(todayHome).toBeHidden({ timeout: 15000 });
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
+}
+
 test("engine snapshot reaches the React learning surface through the v2 boundary", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20_000 });
   await waitForBoundary(page);
+  await enterLearning(page);
 
   const snapshot = await page.evaluate(async () => window.__KANJI5_V19_V2_BOUNDARY__.snapshot());
   expect(snapshot?.learning?.character).toBeTruthy();
@@ -26,6 +34,7 @@ test("engine exercise state reaches React and remains isolated from the Learning
   await page.goto("/");
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20_000 });
   await waitForBoundary(page);
+  await enterLearning(page);
 
   await expect(page.locator(".learning-card")).toBeVisible({ timeout: 10_000 });
   const character = await page.locator(".learning-card .kanji-display").textContent();

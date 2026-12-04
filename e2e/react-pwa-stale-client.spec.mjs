@@ -57,5 +57,7 @@ test('service-worker updates wait for open clients, then evict stale caches and 
   await context.setOffline(true);
   await updatedPage.reload();
   await expect(updatedPage.locator('#root .app-shell')).toBeVisible({ timeout: 20000 });
-  await expect(updatedPage.locator('#root .daily-summary')).toBeVisible({ timeout: 10000 });
+  await expect(updatedPage.locator('.today-home')).toBeVisible({ timeout: 10000 });
+  await updatedPage.locator('.experience-nav .experience-tab').nth(0).click();
+  await expect(updatedPage.locator('#root .learning-card')).toBeVisible({ timeout: 10000 });
 });

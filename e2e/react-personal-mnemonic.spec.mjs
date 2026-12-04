@@ -4,6 +4,16 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("kanji5-onboarding-v2", "complete"); sessionStorage.clear(); });
 });
 
+async function enterLearning(page){
+  const todayHome=page.locator(".today-home");
+  await expect(page.locator(".today-home, #root .learning-card").first()).toBeVisible({timeout:20000});
+  if(await todayHome.isVisible()){
+    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:15000});
+}
+
 async function goToMnemonicPage(card) {
   const mnemonicShortcut = card.locator('.learning-back-page-shortcut[aria-label="Personal mnemonic"]');
   await expect(mnemonicShortcut).toBeVisible({ timeout: 10000 });
@@ -15,6 +25,7 @@ async function goToMnemonicPage(card) {
 test("personal mnemonic can be saved, edited, cleared, and survives a reload", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("kanji5-ui-language", "en"));
   await page.goto("/");
+  await enterLearning(page);
   const card = page.locator("#root .learning-card");
   await expect(card).toBeVisible({ timeout: 20000 });
 
@@ -43,6 +54,7 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload", a
   expect(mnemonicGeometry.rootHeight).toBeGreaterThanOrEqual(44);
 
   await page.reload();
+  await enterLearning(page);
   const reloadedCard = page.locator("#root .learning-card");
   await expect(reloadedCard).toBeVisible({ timeout: 20000 });
   if (!(await reloadedCard.evaluate((el) => el.classList.contains("is-revealed")))) {
@@ -59,8 +71,8 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload", a
   await reloadedCard.getByRole("button", { name: "Edit" }).click();
   await reloadedCard.locator(".mnemonic-editor textarea").fill("");
   await reloadedCard.getByRole("button", { name: "Save mnemonic" }).click();
-  await expect(reloadedCard.locator(".mnemonic-editor textarea")).toBeVisible();
   await expect(reloadedCard.locator(".mnemonic-saved")).toHaveCount(0);
+  await expect(reloadedCard.locator(".mnemonic-action")).toHaveAttribute("aria-label", "Personal mnemonic");
 });
 
 test("unsaved dictionary mnemonic drafts survive tab switches", async ({ page }) => {

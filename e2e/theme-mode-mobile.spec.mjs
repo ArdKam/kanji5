@@ -40,6 +40,8 @@ test("mobile Light/System selection does not leave OS dark surfaces behind", asy
 
   await page.goto("/");
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+  await page.locator(".experience-nav .experience-tab").nth(0).click();
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
   const surface = page.locator("#root .surface").first();
   const nav = page.locator("#root .experience-nav");
   await expect(surface).toBeVisible({ timeout: 10000 });

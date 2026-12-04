@@ -42,6 +42,8 @@ test('PWA shell survives offline reload and preserves local learning state', asy
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
-  await expect(page.locator('#root .daily-summary')).toBeVisible({timeout:10000});
+  await expect(page.locator('.today-home')).toBeVisible({timeout:10000});
+  await page.locator('.experience-nav .experience-tab').nth(0).click();
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:10000});
   await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('kanji5-pwa-smoke-marker'))).toBe('persisted');
 });

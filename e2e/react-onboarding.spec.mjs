@@ -50,6 +50,7 @@ test("welcome offers a one-tap guest learning path with a clear daily workload",
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
   await expect.poll(() => page.evaluate(() => localStorage.getItem("kanji5-onboarding-v2"))).toBe("complete");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("kanji5-onboarding-progress-v2"))).toBeNull();
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
 });
 
 test("first-run onboarding is a dedicated full-page guest-first journey", async ({ page }) => {
@@ -68,6 +69,7 @@ test("first-run onboarding is a dedicated full-page guest-first journey", async 
   await expect(onboarding).toHaveCount(0);
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
   await expect.poll(() => page.evaluate(() => localStorage.getItem("kanji5-onboarding-v2"))).toBe("complete");
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
 });
 
 test("placement path shares the existing kanji diagnostic contract", async ({ page }) => {

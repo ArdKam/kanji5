@@ -20,6 +20,10 @@ test('React presentation supports offline review writes, reload persistence, and
   });
   await page.goto('/?react=1');
   await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.today-home')).toBeVisible({ timeout: 15000 });
+  await page.locator('.experience-nav .experience-tab').nth(0).click();
+  await expect(page.locator('.today-home')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('#root .learning-card')).toBeVisible({ timeout: 15000 });
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(async () => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await expect.poll(() => cacheHas('./react-dist/kanji5-react.js')).toBe(true);
@@ -43,6 +47,8 @@ test('React presentation supports offline review writes, reload persistence, and
 
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.today-home')).toBeVisible({ timeout: 15000 });
+  await page.locator('.experience-nav .experience-tab').nth(0).click();
   await expect(page.locator('#root .daily-summary')).toBeVisible({ timeout: 10000 });
   await expect.poll(reviewCount, {
     timeout: 10000,
@@ -52,6 +58,7 @@ test('React presentation supports offline review writes, reload persistence, and
   await context.setOffline(false);
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.today-home')).toBeVisible({ timeout: 15000 });
   await expect.poll(reviewCount, {
     timeout: 10000,
     message: 'RECONNECT_CHANGED_LOCAL_REVIEW_COUNT',

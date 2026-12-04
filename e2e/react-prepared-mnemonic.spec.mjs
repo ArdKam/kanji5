@@ -7,6 +7,16 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+async function enterLearning(page){
+  const todayHome=page.locator(".today-home");
+  await expect(page.locator(".today-home, #root .learning-card").first()).toBeVisible({timeout:20000});
+  if(await todayHome.isVisible()){
+    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:15000});
+}
+
 async function goToMnemonicPage(card) {
   const pages = card.locator(".learning-back-page");
   const count = await pages.count();
@@ -40,6 +50,7 @@ test("prepared mnemonic is available on every learning card and can be saved as 
     localStorage.setItem("kanji5-ui-language", "en");
   });
   await page.goto("/");
+  await enterLearning(page);
   const card = page.locator("#root .learning-card");
   await expect(card).toBeVisible({ timeout: 20000 });
 
