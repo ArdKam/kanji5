@@ -11,10 +11,14 @@ for(const viewport of viewports){
     await page.addInitScript(() => localStorage.setItem('kanji5-onboarding-v2','complete'));
   await page.goto('/');
     await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
+    await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
 
     const learning=page.getByRole('button',{name:'یادگیری',exact:true});
     const recall=page.getByRole('button',{name:'تمرین',exact:true});
     await expect(learning).toHaveAttribute('aria-current','page');
+    await learning.click();
+    await expect(page.locator('.today-home')).toBeHidden({timeout:15000});
+    await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
     await expect(page.locator('.audio-button').first()).toBeVisible();
 
     // Establish the documented education precondition: active recall requires at least one seen kanji.
