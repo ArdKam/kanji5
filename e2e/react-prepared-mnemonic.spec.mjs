@@ -34,6 +34,7 @@ test("prepared mnemonics and memory bridges are available in the Dictionary", as
   const editor=panel.locator(".dictionary-personal-mnemonic-input");
   await expect(editor).toBeVisible();
   const copyCurated=panel.getByRole("button",{name:"Copy curated story",exact:true});
+  await expect(copyCurated).toHaveCount(1);
   if(await copyCurated.count()) await copyCurated.click();
   else await editor.fill("My own memory cue for this kanji.");
   const value=await editor.inputValue();

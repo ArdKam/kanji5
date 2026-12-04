@@ -123,7 +123,7 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
   const preparedLabel = suggestion?.source === "curated" ? t("preparedMnemonicCurated", language) : (language === "fa" ? "یادسپار تولیدشده" : "Generated mnemonic");
   const isPreparedAlreadySaved = Boolean(preparedText && personalMnemonic === preparedText);
   const usePreparedAction = suggestion?.source === "curated"
-    ? <button className="button secondary" type="button" onClick={() => { onDraftChange(curatedText); setStatus(""); }} disabled={mnemonicBusy}>{language === "fa" ? "کپی داستان منتخب" : "Copy curated story"}</button>
+    ? <button className="button secondary" type="button" onClick={() => { onDraftChange(curatedText); setStatus(""); }} disabled={mnemonicBusy}>{t("useMnemonic", language)}</button>
     : <button className="button secondary" type="button" onClick={() => { onDraftChange(preparedText); setStatus(""); }} disabled={mnemonicBusy}>{t("makeMnemonicYourOwn", language)}</button>;
 
 
