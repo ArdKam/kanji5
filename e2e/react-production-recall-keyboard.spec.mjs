@@ -10,8 +10,17 @@ async function clean(page){
   await expect(page.locator("#root .app-shell")).toBeVisible({timeout:20000});
 }
 
+async function enterLearning(page){
+  const todayHome=page.locator(".today-home");
+  if(await todayHome.isVisible().catch(()=>false)){
+    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:15000});
+}
+
 async function seedSeenCard(page){
-  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:10000});
+  await enterLearning(page);
   const reviewedCharacter=(await page.locator("#root .learning-card .kanji-display").textContent()).trim();
   await page.locator("#root .learning-card .button.wide").click();
   await expect(page.locator("#root .learning-card .rating-good")).toBeVisible({timeout:5000});
