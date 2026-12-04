@@ -291,10 +291,10 @@ test("visual coverage: simplified Learning back across themes, breakpoints and r
     await audit.capture("learning-front-mobile-persian-light");
     await page.setViewportSize({ width: 1440, height: 960 });
 
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.locator(".header-menu-trigger").click();
     const menu = page.locator("#header-tools-menu");
     await expect(menu).toBeVisible();
-    await menu.getByRole("button", { name: "Dark", exact: true }).click();
+    await menu.getByRole("button", { name: "تیره", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
