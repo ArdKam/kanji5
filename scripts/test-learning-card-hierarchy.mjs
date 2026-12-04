@@ -29,8 +29,8 @@ assert(back.includes('className="learning-answer-layout"'), "The back needs a si
 assert(back.includes('className="learning-answer-identity"'), "The kanji and meaning area is required");
 assert(back.includes('className="learning-answer-meaning" lang={meaningLanguage} dir="auto"'), "Primary meaning must preserve its source language and direction");
 assert(back.includes('className="learning-answer-secondary-meaning"'), "Verified secondary meanings may remain visually secondary");
-assert(back.includes('className="learning-answer-reading-label">On’yomi</span>'), "On’yomi label must remain explicit");
-assert(back.includes('className="learning-answer-reading-label">Kun’yomi</span>'), "Kun’yomi label must remain explicit");
+assert(back.includes('t("dictionaryOn", language)'), "On’yomi label must remain localized");
+assert(back.includes('t("dictionaryKun", language)'), "Kun’yomi label must remain localized");
 assert(back.includes('lang="ja" dir="ltr"'), "Japanese vocabulary and readings must use Japanese language metadata and LTR direction");
 assert(back.includes('renderAudio(example.reading, t("playWordPronunciation", language))'), "Vocabulary audio must remain an accessible action");
 assert(back.includes('t("verifiedSourceExample", language)'), "Vocabulary source-review status must remain visible");

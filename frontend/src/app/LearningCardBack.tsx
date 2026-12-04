@@ -69,13 +69,13 @@ export function LearningCardBack({
         <section className="learning-answer-readings" aria-label={t("readings", language)}>
           {onReadings.length ? (
             <div className="learning-answer-reading">
-              <span className="learning-answer-reading-label">On’yomi</span>
+              <span className="learning-answer-reading-label">{t("dictionaryOn", language)}</span>
               <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{onReadings[0]}</bdi>
             </div>
           ) : null}
           {kunReadings.length ? (
             <div className="learning-answer-reading">
-              <span className="learning-answer-reading-label">Kun’yomi</span>
+              <span className="learning-answer-reading-label">{t("dictionaryKun", language)}</span>
               <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{kunReadings[0]}</bdi>
             </div>
           ) : null}
