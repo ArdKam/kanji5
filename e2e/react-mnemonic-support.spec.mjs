@@ -8,51 +8,30 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("kanji5-public-onboarding-v1", "seen");
     localStorage.setItem("kanji5-onboarding-complete", "complete");
     localStorage.removeItem("kanji5-onboarding-progress-v2");
-  });
-});
-
-async function goToMnemonicSupportPage(card) {
-  const pages = card.locator(".learning-back-page");
-  const count = await pages.count();
-  for (let index = 0; index < count; index += 1) {
-    const page = pages.nth(index);
-    if (await page.locator(".mnemonic-support").count()) {
-      if (!(await page.evaluate(el => el.classList.contains("active")))) {
-        await card.locator(".learning-back-page-nav .learning-back-page-shortcut").nth(index).click();
-      }
-      await expect(page).toHaveClass(/active/);
-      return page;
-    }
-  }
-  throw new Error("Mnemonic support page not found");
-}
-
-test("learning card exposes reading and vocabulary memory bridges without altering grading", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.clear();
-    localStorage.setItem("kanji5-onboarding-v2", "complete");
-    localStorage.setItem("kanji5-public-onboarding-v1", "seen");
-    localStorage.setItem("kanji5-onboarding-complete", "complete");
     localStorage.setItem("kanji5-ui-language", "en");
   });
-  await page.goto("/");
-  const card = page.locator("#root .learning-card");
-  await expect(card).toBeVisible({ timeout: 20000 });
-
-  await card.getByRole("button", { name: "Reveal meaning & readings" }).click();
-  await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
-
-  await expect(card.locator(".learning-back-page").nth(0).locator(".learning-back-meaning")).toBeVisible();
-  await expect(card.locator(".learning-back-page").nth(0).locator(".learning-back-readings").first()).toBeVisible();
-  const supportPage = await goToMnemonicSupportPage(card);
-  const support = supportPage.locator(".mnemonic-support");
-  await expect(support).toBeVisible();
-  await expect(support).toHaveAttribute("data-hint-stage", /^(new|recovery|early|stable)$/);
-  await expect(support.locator(".mnemonic-support-reading")).toHaveText(/\S+/);
-  await expect(support.locator(".mnemonic-support-item p")).not.toHaveCount(0);
- 
 });
 
+test("Dictionary Mnemonic retains reading bridges, vocabulary associations and lookalike aids", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: "Kanji dictionary", exact: true }).click();
+  await expect(page.locator(".dictionary-page")).toBeVisible({ timeout: 10000 });
+  const tile = page.locator(".kanji-catalog-tile").first();
+  await expect(tile).toBeVisible({ timeout: 10000 });
+  await tile.click();
+  const detail = page.locator(".dictionary-card-dialog:visible");
+  await expect(detail).toBeVisible();
+  await detail.getByRole("tab", { name: "Mnemonic", exact: true }).click();
+
+  const support = detail.locator(".mnemonic-support");
+  await expect(support).toBeVisible({ timeout: 10000 });
+  await expect(support).toHaveAttribute("data-hint-stage", "new");
+  await expect(support.locator(".mnemonic-support-reading")).toHaveText(/\S+/);
+  await expect(support.locator(".mnemonic-support-item p").first()).toHaveText(/\S+/);
+  await expect(detail.locator(".dictionary-personal-mnemonic-input")).toBeVisible();
+  await expect(detail.locator(".prepared-mnemonic-panel")).toBeVisible();
+});
 
 test("canonical visual structure remains available from the offline service-worker cache", async ({ page, context }) => {
   await page.goto("/");
