@@ -45,9 +45,8 @@ test('first-open onboarding runs as a dedicated resumable entry flow',async({pag
   await expect(onboarding.getByRole('heading',{name:'حساب اختیاری است'})).toBeVisible();
   await onboarding.getByRole('button',{name:'ادامه به‌عنوان مهمان',exact:true}).click();
   await expect(onboarding).toHaveCount(0);
-  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
   await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('kanji5-onboarding-v2'))).toBe('complete');
-  await enterLearning(page);
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:15000});
   await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
