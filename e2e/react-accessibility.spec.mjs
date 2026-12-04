@@ -383,7 +383,7 @@ test('English dictionary presentation localizes card controls and uses the share
   await page.addInitScript(()=>localStorage.setItem('kanji5-ui-language','en'));
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
-  await page.getByRole('button',{name:'Kanji dictionary'}).click();
+  await page.locator('.experience-nav .experience-tab').nth(2).click();
   await expect(page.locator('.dictionary-page')).toBeVisible({timeout:10000});
   const tile=page.locator('.kanji-catalog-tile').first();
   await expect(tile).toBeVisible({timeout:10000});
