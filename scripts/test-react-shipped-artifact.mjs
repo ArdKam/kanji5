@@ -49,8 +49,8 @@ const lazyReactJs=fs.existsSync(reactAssetDirectory)
 const allReactJs=[reactJs,...lazyReactJs].join("\n");
 if(!/learning-answer-layout/.test(allReactJs)||!/learning-answer-dictionary-link/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SIMPLIFIED_LEARNING_ANSWER_SURFACE");
 if(!/overflow-y:auto/.test(allReactJs)||!/overscroll-behavior:contain/.test(allReactJs)||!/scrollIntoView/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_LEARNING_ANSWER_SCROLL_BEHAVIOR");
-if(!/\\.learning-card-back \\.learning-answer-layout\\s*\\{/.test(allReactJs)||!/\\.learning-card-back \\.learning-back-footer/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SINGLE_SURFACE_REVIEW_LAYOUT");
-if(/\\.learning-card\\[data-card-density=dense\\] \\.learning-answer-layout\\{[^}]*grid-template-columns:minmax\\(0,1fr\\) minmax\\(0,1fr\\)/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_CONTAINS_DENSE_TWO_COLUMN_ANSWER_LAYOUT");
+if(!/\.learning-card-back \.learning-answer-layout\s*\{/.test(allReactJs)||!/\.learning-card-back \.learning-back-footer/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SINGLE_SURFACE_REVIEW_LAYOUT");
+if(/\.learning-card\[data-card-density=dense\] \.learning-answer-layout\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_CONTAINS_DENSE_TWO_COLUMN_ANSWER_LAYOUT");
 console.log("Shipped React JS and lazy CSS chunks contain the single scrollable Learning answer and review footer.");
 
 const reactEntry=fs.readFileSync("react-entry.js","utf8");
