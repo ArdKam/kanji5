@@ -15,10 +15,13 @@ async function enterLearning(page){
   const todayHome=page.locator(".today-home");
   await expect(page.locator(".today-home, #root .learning-card").first()).toBeVisible({timeout:20000});
   if(await todayHome.isVisible()){
-    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    const primary=page.locator(".today-home-primary");
+    await expect(primary).toBeVisible();
+    await expect(primary).toHaveText("Start learning");
+    await primary.click();
     await expect(todayHome).toBeHidden({timeout:15000});
   }
-  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:15000});
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:20000});
 }
 
 async function goToMnemonicSupportPage(card) {
