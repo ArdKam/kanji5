@@ -12,19 +12,19 @@ export const READING_TRACK_POLICY = Object.freeze({
 const READING_TYPES = new Set(["on", "kun", "special"]);
 const EXAMPLE_RELATIONS = new Set(["direct", "okurigana", "sound-change", "inflected", "special"]);
 const VALID_OUTCOMES = new Set(["correct", "wrong", "unknown", "near_miss"]);
-const text = (value, limit = 240) => String(value ?? "").normalize("NFKC").replace(/[\\t\\r\\n]+/g, " ").trim().slice(0, limit);
+const text = (value, limit = 240) => String(value ?? "").normalize("NFKC").replace(/[\t\r\n]+/g, " ").trim().slice(0, limit);
 const safeObject = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const unique = values => [...new Set((Array.isArray(values) ? values : []).map(value => text(value, 240)).filter(Boolean))];
-const kanaOnly = value => /^[\\u3040-\\u30ffー・.\\-]+$/u.test(String(value ?? "").normalize("NFKC"));
-const normalizeKana = value => String(value ?? "").normalize("NFKC").replace(/[.\\-・\\s\\u3000]/g, "");
-const validTimestamp = value => typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
-const validSourceUrl = value => typeof value === "string" && /^https?:\\/\\//i.test(value.trim());
+const kanaOnly = value => /^[\u3040-\u30ffー・.\-]+$/u.test(String(value ?? "").normalize("NFKC"));
+const normalizeKana = value => String(value ?? "").normalize("NFKC").replace(/[.\-・\s\u3000]/g, "");
+const validTimestamp = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
+const validSourceUrl = value => typeof value === "string" && /^https?:\/\//i.test(value.trim());
 
 export function makeReadingTrackId(character, reading, readingType) {
   const kanji = text(character, 8);
   const target = text(reading, 80);
   const type = String(readingType ?? "").trim().toLowerCase();
-  if (!/^[\\u3400-\\u9fff]$/u.test(kanji) || !kanaOnly(target) || !READING_TYPES.has(type)) {
+  if (!/^[\u3400-\u9fff]$/u.test(kanji) || !kanaOnly(target) || !READING_TYPES.has(type)) {
     throw new Error("INVALID_READING_TRACK_ID_INPUT");
   }
   return `reading:${encodeURIComponent(kanji)}:${type}:${encodeURIComponent(target)}`;
@@ -104,7 +104,7 @@ export function normalizeReadingTrack(raw) {
   const reading = text(source.reading, 80);
   const readingType = String(source.readingType || "").trim().toLowerCase();
   const priorityRank = Math.floor(Number(source.priorityRank));
-  if (!/^[\\u3400-\\u9fff]$/u.test(character) || !kanaOnly(reading) || !READING_TYPES.has(readingType) || !Number.isInteger(priorityRank) || priorityRank < 1) {
+  if (!/^[\u3400-\u9fff]$/u.test(character) || !kanaOnly(reading) || !READING_TYPES.has(readingType) || !Number.isInteger(priorityRank) || priorityRank < 1) {
     return null;
   }
   const id = makeReadingTrackId(character, reading, readingType);
