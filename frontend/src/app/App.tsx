@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type PointerEvent } from "react";
 import { ensureLearningCardStyles } from "./KanjiStructurePreview";
 import { LearningCardBack, type LearningCardExample } from "./LearningCardBack";
+import type { PreparedMnemonic } from "./mnemonic-library";
 import { StatsDialog } from "./StatsDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { PracticeHome } from "./PracticeHome";
@@ -51,8 +52,6 @@ import {
   submitExercise,
   updateSettings,
   type Rating,
-  type LearnerMeaningLanguage,
-  type LearnerMeaningReviewStatus,
   type Settings,
   type Snapshot,
   type CustomStudyFilter,
@@ -259,7 +258,6 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
   </section>;
 }
 
-function Reading({title,values}:{title:string;values:string[]}){return <div className="reading"><span>{title}</span><strong><bdi lang="ja" dir="ltr">{values.length?values.join(" · "):"—"}</bdi></strong>{values[0]?<Audio value={values[0]} label={t("playReading")+" "+title}/>:null}</div>}
 function Stimulus({ex}:{ex:NonNullable<Snapshot["exercise"]>}){
   const s=ex.stimulus??{};if(s.kind==="meaning")return <div className="stimulus meaning-stimulus"><small>{t("meaning")}</small><strong>{text(s.primary??ex.prompt)}</strong></div>;
   if(s.kind==="masked-vocabulary")return <div className="stimulus text-stimulus" lang="ja"><strong>{text(s.primary)}</strong>{s.secondary?<span>{s.secondary}</span>:null}{s.translation?<small>{s.translation}</small>:null}</div>;

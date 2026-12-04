@@ -6,7 +6,7 @@ export type LearningCardExample = {
   reading?: string;
   meaning?: string;
   meaningLanguage?: "fa" | "en" | "ja" | "unknown";
-  reviewStatus?: "verified" | "unreviewed" | "unknown";
+  reviewStatus?: "verified" | "unreviewed" | "rejected" | "unavailable" | "unknown";
 };
 
 export function LearningCardBack({
