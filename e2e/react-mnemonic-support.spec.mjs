@@ -11,6 +11,15 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+async function enterLearning(page){
+  const todayHome=page.locator(".today-home");
+  if(await todayHome.isVisible().catch(()=>false)){
+    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:15000});
+}
+
 async function goToMnemonicSupportPage(card) {
   const pages = card.locator(".learning-back-page");
   const count = await pages.count();
@@ -36,6 +45,7 @@ test("learning card exposes reading and vocabulary memory bridges without alteri
     localStorage.setItem("kanji5-ui-language", "en");
   });
   await page.goto("/");
+  await enterLearning(page);
   const card = page.locator("#root .learning-card");
   await expect(card).toBeVisible({ timeout: 20000 });
 
