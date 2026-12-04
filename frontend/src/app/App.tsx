@@ -124,44 +124,41 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
   const displayedOn=learnerReadingModel.coreOn?.length?learnerReadingModel.coreOn:(card.on??[]);
   const displayedKun=learnerReadingModel.coreKun?.length?learnerReadingModel.coreKun:(card.kun??[]);
 
-  const [vocabularyExamples,setVocabularyExamples]=useState<LearningCardExample[]>([]);
-  const [examplesResolved,setExamplesResolved]=useState(false);
-  const [examplesError,setExamplesError]=useState(false);
+  const [exampleState,setExampleState]=useState<{character:string;items:LearningCardExample[];resolved:boolean;error:boolean}>({character:"",items:[],resolved:false,error:false});
   const [examplesRetryKey,setExamplesRetryKey]=useState(0);
+  const activeCharacter=String(card.character??"");
+  const currentExampleState=exampleState.character===activeCharacter?exampleState:{character:activeCharacter,items:[],resolved:false,error:false};
+  const vocabularyExamples=currentExampleState.items;
+  const examplesResolved=currentExampleState.resolved;
+  const examplesError=currentExampleState.error;
   useEffect(()=>{
     let active=true;
+    const character=String(card.character??"");
     const directExamples=Array.isArray(card.examples)?card.examples:[];
-    setExamplesError(false);
     if(directExamples.length>0){
-      setVocabularyExamples(directExamples);
-      setExamplesResolved(true);
+      setExampleState({character,items:directExamples,resolved:true,error:false});
       return ()=>{active=false};
     }
-    setVocabularyExamples([]);
-    setExamplesResolved(false);
-    if(!card.character){setExamplesResolved(true);return ()=>{active=false};}
-    void getVocabulary(card.character).then(result=>{
+    setExampleState({character,items:[],resolved:!character,error:false});
+    if(!character)return ()=>{active=false};
+    void getVocabulary(character).then(result=>{
       if(!active)return;
       const items=Array.isArray(result?.items)?result.items.slice(0,6):[];
-      setVocabularyExamples(items);
-      setExamplesError(result?.availability==="offline"||result?.availability==="unavailable");
-      setExamplesResolved(true);
+      setExampleState({character,items,resolved:true,error:result?.availability==="offline"||result?.availability==="unavailable"});
     }).catch(()=>{
-      if(active){
-        setExamplesResolved(true);
-        setExamplesError(true);
-      }
+      if(active)setExampleState({character,items:[],resolved:true,error:true});
     });
     return ()=>{active=false};
   },[card.character,card.examples?.length,examplesRetryKey]);
 
   const examples=vocabularyExamples.length>0?vocabularyExamples:(card.examples??[]);
   const language=getLanguage();
-  const example=examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim())&&item.reviewStatus==="verified"&&(item.meaningLanguage===language))
-    ??examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim())&&item.reviewStatus==="verified")
-    ??examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim()))
-    ??examples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()))
-    ??examples.find(item=>Boolean(item.word?.trim()));
+  const eligibleExamples=examples.filter(item=>item.reviewStatus!=="rejected"&&item.reviewStatus!=="unavailable");
+  const example=eligibleExamples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim())&&item.reviewStatus==="verified"&&(item.meaningLanguage===language))
+    ??eligibleExamples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim())&&item.reviewStatus==="verified")
+    ??eligibleExamples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim()))
+    ??eligibleExamples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()))
+    ??eligibleExamples.find(item=>Boolean(item.word?.trim()));
 
   const frontFaceRef=useRef<HTMLDivElement|null>(null);
   const backFaceFocusRef=useRef<HTMLSpanElement|null>(null);
