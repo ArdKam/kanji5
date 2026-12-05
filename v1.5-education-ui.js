@@ -200,12 +200,51 @@ function recoveryTargetUnavailable(target,reason){
  let mode=recoveryTarget?.mode||plannedMode||CORE.chooseBestExercise(item,stats,modes,{now:Date.now()});
  const freshItem=!modes.some(candidate=>Number(stats?.[candidate]?.attempts)||0);
  if(!recoveryTarget&&freshItem&&mode!=='meaning'&&mode!=='reading')mode=adaptiveApi?.nextMode?.(['meaning','reading'])||CORE.chooseBestExercise(item,stats,['meaning','reading'],{now:Date.now()});
- let word=null,sentence=null,networkSatisfied=true,contentId=recoveryTarget?String(recoveryTarget.contentId||''):item.id||item.character,contentStage='retrieval',contentState='',contentProvenance='local';
+ let word=null,sentence=null,readingTrack=null,readingExample=null,networkSatisfied=true,contentId=recoveryTarget?String(recoveryTarget.contentId||''):item.id||item.character,contentStage='retrieval',contentState='',contentProvenance='local';
  if(recoveryTarget&&!contentId)return recoveryTargetUnavailable(recoveryTarget,'content-id-missing');
  const contentModule=await contentEvidencePromise;
  const contentStore=contentModule.createContentEvidenceStore({readComponents:state.readComponents,writeComponents:state.writeComponents});
  try{
-   if(mode==='vocabulary'){
+   if(mode==='reading'){
+     const [readingCore,curriculumModule]=await Promise.all([readingTrackCorePromise,readingCurriculumPromise]);
+     const normalizedCurriculum=readingCore.normalizeReadingCurriculum(curriculumModule.READING_TRACK_CURRICULUM);
+     const characterTracks=normalizedCurriculum.tracks.filter(track=>track.character===item.character);
+     if(characterTracks.length){
+       let readingRecords=contentStore.list('reading',{character:item.character});
+       let progression=readingCore.projectReadingProgression(characterTracks,readingRecords,{character:item.character});
+       const transitionResult=readingCore.persistReadingProgressionTransitions(contentStore,progression);
+       if(transitionResult.persisted){
+         readingRecords=contentStore.list('reading',{character:item.character});
+         progression=readingCore.projectReadingProgression(characterTracks,readingRecords,{character:item.character});
+       }
+       if(recoveryTarget){
+         const matchedTrack=characterTracks.find(track=>track.eligible&&track.examples.some(example=>readingCore.makeReadingExampleEvidenceId(track.id,example.vocabularyContentId)===contentId));
+         if(matchedTrack){
+           readingTrack=matchedTrack;
+           readingExample=matchedTrack.examples.find(example=>readingCore.makeReadingExampleEvidenceId(matchedTrack.id,example.vocabularyContentId)===contentId)||null;
+           if(!readingExample)return recoveryTargetUnavailable(recoveryTarget,'reading-word-target-unavailable');
+         }else if(contentId.startsWith('reading-word:')){
+           return recoveryTargetUnavailable(recoveryTarget,'reading-track-target-unavailable');
+         }
+       }else{
+         readingTrack=progression.currentTrack||
+           progression.tracks.find(track=>track.eligible&&track.unlocked&&track.maintenanceAttention)||
+           (progression.completed?progression.tracks.filter(track=>track.eligible&&track.unlocked).at(-1):null);
+         if(readingTrack)readingExample=readingCore.selectReadingTrackExample(contentStore,readingTrack);
+         if(readingTrack&&!readingExample){
+           readingTrack=null;
+           networkSatisfied=false;
+         }
+       }
+       if(readingTrack&&readingExample){
+         contentId=readingCore.makeReadingExampleEvidenceId(readingTrack.id,readingExample.vocabularyContentId);
+         const exposure=readingCore.recordReadingTrackExposure(contentStore,readingTrack,readingExample);
+         contentProvenance=readingExample.provenance?.source||'reading-curriculum';
+         contentStage='retrieval';
+         contentState=exposure?.state||contentStore.readiness('reading',contentId)||'introduced';
+       }
+     }
+   }else if(mode==='vocabulary'){
      const api=await network(),words=await api.fetchWords(item.character),idOf=x=>String(x?.contentId||String(item.character)+':'+String(x?.word||''));
      word=recoveryTarget?words.find(x=>idOf(x)===contentId)||null:null;
      if(recoveryTarget&&!word)return recoveryTargetUnavailable(recoveryTarget,'vocabulary-target-unavailable');
@@ -229,7 +268,7 @@ function recoveryTargetUnavailable(target,reason){
  delete window.__KANJI5_V19_RECOVERY_TARGET__;
  const taskId=String(item.character)+':'+String(mode)+':'+String(contentId);
  if(recoveryTarget&&recoveryTarget.taskId&&recoveryTarget.taskId!==taskId)return recoveryTargetUnavailable(recoveryTarget,'task-identity-mismatch');
- edu={item,mode,word,sentence,answered:false,taskId,contentId,startedAt:new Date().toISOString(),revealed:false,contentStage,contentState};
+ edu={item,mode,word,sentence,readingTrack,readingExample,answered:false,taskId,contentId,startedAt:new Date().toISOString(),revealed:false,contentStage,contentState};
  if(v2)await publishV2Exercise();else render();
  return {started:true,character:item.character,mode,contentStage,contentState};
 }function persistOutcome(next,character,outcome){const entry=next?.[character];if(!entry)return next;entry.educationEvidence=entry.educationEvidence&&typeof entry.educationEvidence==='object'?entry.educationEvidence:{};entry.educationEvidence.lastMode=outcome.mode;entry.educationEvidence.lastCorrect=outcome.correct;entry.educationEvidence.lastOutcome=outcome.outcome;entry.educationEvidence.lastQuality=outcome.quality;entry.educationEvidence.lastScore=outcome.score;entry.educationEvidence.outcomeSchemaVersion=outcome.schemaVersion;entry.educationEvidence.graderVersion=outcome.graderVersion;entry.educationEvidence.updatedAt=new Date().toISOString();return next}
