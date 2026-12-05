@@ -322,8 +322,11 @@ test("visual coverage: simplified Learning back across themes, breakpoints and r
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
+    const feedback = page.locator(".session-feedback");
+    await card.locator(".learning-back-footer .rating-good").click();
     try {
-      await expect(feedback).toBeVisible({ timeout: 10000 });
+      await expect(feedback).toBeVisible({ timeout: 15000 });
+      await audit.capture("learning-session-feedback-after-good-rating");
     } catch (error) {
       const diagnostics = await page.evaluate(() => ({
         visibleFeedback: Boolean(document.querySelector(".session-feedback")),

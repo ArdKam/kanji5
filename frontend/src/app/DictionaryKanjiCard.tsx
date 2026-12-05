@@ -366,7 +366,6 @@ export function DictionaryKanjiCard({
           aria-labelledby="dictionary-section-tab-writing"
           tabIndex={0}
         >
-          <h3 className="dictionary-stroke-order-heading">{t("strokeOrder", language)}</h3>
           <div className="dictionary-stroke-order-wrap" style={{ display: "grid", gap: 7 }}>
             <StrokeOrderViewer character={item.character} language={language} />
           </div>
