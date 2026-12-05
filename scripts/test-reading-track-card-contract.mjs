@@ -17,7 +17,7 @@ assert.match(app, /word:example\.written[\s\S]*reading:example\.fullReading[\s\S
 assert.match(app, /reading-track-word/);
 
 assert.match(back, /ReadingTrackView/);
-assert.match(back, /progressiveReadings\?\.filter\(track=>track\.unlocked\)/);
+assert.match(back, /progressiveReadings\.filter\(track=>track\.unlocked\)/);
 assert.match(back, /track\.maintenanceAttention/);
 assert.match(back, /track\.mastered/);
 assert.match(back, /data-reading-track-id=\{track\.id\}/);
