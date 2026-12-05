@@ -17,7 +17,8 @@ jobs:
   live-production-security:
     name: Read-only live security smoke
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
-    runs-on: ubuntu-latest
+    # Keep Playwright on the supported runner; ubuntu-latest currently resolves to Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
