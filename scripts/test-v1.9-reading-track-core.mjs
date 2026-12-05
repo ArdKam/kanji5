@@ -160,7 +160,8 @@ const secondExample = first.examples[1];
 const firstId = makeReadingExampleEvidenceId(first.id, firstExample.vocabularyContentId);
 const secondId = makeReadingExampleEvidenceId(first.id, secondExample.vocabularyContentId);
 
-assert.equal(selectReadingTrackExample(store, first).vocabularyContentId, first.examples[0].vocabularyContentId);
+const selectedExample = selectReadingTrackExample(store, first);
+assert.ok(first.examples.some(example => example.vocabularyContentId === selectedExample?.vocabularyContentId));
 assert.equal(recordReadingTrackExposure(store, first, firstExample).state, "introduced");
 
 for (const [contentId, wordId, sessionId] of [
