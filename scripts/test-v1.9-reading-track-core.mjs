@@ -114,6 +114,28 @@ const incompleteFrequency = normalizeReadingCurriculum([{
 assert.equal(incompleteFrequency.tracks[0].eligible, false);
 assert.equal(incompleteFrequency.tracks[0].eligibilityReason, "frequency-ranking-incomplete");
 
+const mixedFrequencySources = normalizeReadingCurriculum([
+  firstTrack,
+  { ...secondTrack, frequencyEvidence: { ...secondTrack.frequencyEvidence, version: "fixture-2025-v0" } },
+]);
+assert.equal(mixedFrequencySources.tracks.every(track => !track.eligible), true);
+assert.equal(mixedFrequencySources.eligibleCount, 0);
+
+const invalidCandidateBlocksCharacter = normalizeReadingCurriculum([
+  firstTrack,
+  { ...secondTrack, reading: "not-kana" },
+]);
+assert.equal(invalidCandidateBlocksCharacter.tracks[0].eligible, false);
+assert.equal(invalidCandidateBlocksCharacter.eligibleCount, 0);
+
+const duplicateTrackBlocksCharacter = normalizeReadingCurriculum([
+  firstTrack,
+  { ...firstTrack },
+  secondTrack,
+]);
+assert.equal(duplicateTrackBlocksCharacter.tracks.every(track => !track.eligible), true);
+assert.equal(duplicateTrackBlocksCharacter.eligibleCount, 0);
+
 const blockedProgression = projectReadingProgression([
   { ...firstTrack, reviewStatus: "unreviewed", reviewedBy: "", reviewedAt: "" },
   secondTrack,
