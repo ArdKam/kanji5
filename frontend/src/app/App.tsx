@@ -152,6 +152,20 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
   const learnerReadingModel=card.learnerReadings??{};
   const displayedOn=learnerReadingModel.coreOn?.length?learnerReadingModel.coreOn:(card.on??[]);
   const displayedKun=learnerReadingModel.coreKun?.length?learnerReadingModel.coreKun:(card.kun??[]);
+  const readingProgression=card.readingProgression;
+  const eligibleReadingTracks=(readingProgression?.tracks??[]).filter(track=>track.eligible);
+  const unlockedReadingTracks=eligibleReadingTracks.filter(track=>track.unlocked);
+  const selectedReadingTrack=readingProgression?.currentTrack
+    ?? unlockedReadingTracks.find(track=>track.maintenanceAttention)
+    ?? [...unlockedReadingTracks].reverse().find(track=>track.mastered)
+    ?? null;
+  const trackExamples:LearningCardExample[]=selectedReadingTrack?.examples.map(example=>({
+    word:example.written,
+    reading:example.fullReading,
+    meaning:example.meaning,
+    meaningLanguage:"unknown",
+    reviewStatus:example.reviewStatus,
+  }))??[];
 
   const [exampleState,setExampleState]=useState<{character:string;items:LearningCardExample[];resolved:boolean;error:boolean}>({character:"",items:[],resolved:false,error:false});
   const [examplesRetryKey,setExamplesRetryKey]=useState(0);
@@ -163,6 +177,10 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
   useEffect(()=>{
     let active=true;
     const character=String(card.character??"");
+    if(trackExamples.length>0){
+      setExampleState({character,items:[],resolved:true,error:false});
+      return ()=>{active=false};
+    }
     const directExamples=Array.isArray(card.examples)?card.examples:[];
     if(directExamples.length>0){
       setExampleState({character,items:directExamples,resolved:true,error:false});
@@ -178,9 +196,9 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
       if(active)setExampleState({character,items:[],resolved:true,error:true});
     });
     return ()=>{active=false};
-  },[card.character,card.examples?.length,examplesRetryKey]);
+  },[card.character,card.examples?.length,examplesRetryKey,card.readingProgression?.currentTrackId]);
 
-  const examples=vocabularyExamples.length>0?vocabularyExamples:(card.examples??[]);
+  const examples=trackExamples.length>0?trackExamples:(vocabularyExamples.length>0?vocabularyExamples:(card.examples??[]));
   const language=getLanguage();
   const eligibleExamples=examples.filter(item=>item.reviewStatus!=="rejected"&&item.reviewStatus!=="unavailable");
   const example=eligibleExamples.find(item=>Boolean(item.word?.trim()&&item.reading?.trim()&&item.meaning?.trim())&&item.reviewStatus==="verified"&&(item.meaningLanguage===language))
@@ -269,8 +287,10 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
           meaningFallbackLabel={meaningFallbackLabel}
           onReadings={displayedOn}
           kunReadings={displayedKun}
+          progressiveReadings={unlockedReadingTracks}
+          currentReadingTrackId={readingProgression?.currentTrackId??null}
           example={example}
-          examplesLoading={!examplesResolved}
+          examplesLoading={!examplesResolved&&trackExamples.length===0}
           examplesError={examplesError}
           onRetryExamples={()=>setExamplesRetryKey(value=>value+1)}
           onOpenDictionary={onOpenDictionary}
@@ -287,6 +307,7 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
 
 function Stimulus({ex}:{ex:NonNullable<Snapshot["exercise"]>}){
   const s=ex.stimulus??{};if(s.kind==="meaning")return <div className="stimulus meaning-stimulus"><small>{t("meaning")}</small><strong>{text(s.primary??ex.prompt)}</strong></div>;
+  if(s.kind==="reading-track-word")return <div className="stimulus text-stimulus reading-track-word-stimulus" lang="ja"><strong>{text(s.primary)}</strong>{s.translation?<small>{s.translation}</small>:null}</div>;
   if(s.kind==="masked-vocabulary")return <div className="stimulus text-stimulus" lang="ja"><strong>{text(s.primary)}</strong>{s.secondary?<span>{s.secondary}</span>:null}{s.translation?<small>{s.translation}</small>:null}</div>;
   if(s.kind==="masked-context")return <div className="stimulus context-stimulus" lang="ja" dir="ltr"><strong>{text(s.primary)}</strong>{s.translation?<small>{s.translation}</small>:null}</div>;
   if(s.kind==="vocabulary-intro")return <div className="stimulus text-stimulus content-intro-stimulus" lang="ja"><strong>{text(s.primary)}</strong>{s.secondary?<span>{s.secondary}</span>:null}{s.translation?<small>{s.translation}</small>:null}</div>;
