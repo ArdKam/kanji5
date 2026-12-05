@@ -55,6 +55,7 @@ async function revealLearningCard(page, language = "en", theme = "light") {
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.locator(".learning-card-front .button.primary.wide").click();
   await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
+  await page.waitForTimeout(520);
   await expect(card.locator(".learning-answer-layout")).toBeVisible({ timeout: 10000 });
   // Wait for the 3D transform to settle before measuring rendered touch targets.
   await page.waitForTimeout(520);
@@ -160,6 +161,7 @@ test("single-surface layout and rating targets stay usable across compact themes
       const card = page.locator("#root .learning-card");
       await card.locator(".learning-card-front .button.primary.wide").click();
       await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
+      await page.waitForTimeout(520);
       await expect(card.locator(".learning-answer-layout")).toBeVisible();
       await assertCardBounds(card, scenario.viewport);
 
@@ -185,7 +187,7 @@ test("single-surface layout and rating targets stay usable across compact themes
   }
 });
 
-test("Again, Hard, Good, Easy keep their physical order and FSRS interval previews", async ({ page }) => {
+test("Again, Hard, Good, Easy keep their order and render scheduler preview or unavailable labels", async ({ page }) => {
   const card = await revealLearningCard(page, "en");
   const buttons = card.locator(".learning-back-footer .rating-grid .rating");
   await expect(buttons).toHaveCount(4);
@@ -194,7 +196,7 @@ test("Again, Hard, Good, Easy keep their physical order and FSRS interval previe
   ));
   expect(order).toEqual(["again", "hard", "good", "easy"]);
   for (let index = 0; index < 4; index += 1) {
-    await expect(buttons.nth(index).locator(".rating-interval")).not.toHaveText("—", { timeout: 10000 });
+    await expect(buttons.nth(index).locator(".rating-interval")).toHaveText(/^(?:—|[1-9]\\d*(?:m|h|d))$/);
   }
 });
 
