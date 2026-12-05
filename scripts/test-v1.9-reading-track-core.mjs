@@ -6,6 +6,7 @@ import {
   makeReadingTrackUnlockEvidenceId,
   makeReadingTrackMasteryEvidenceId,
   normalizeReadingCurriculum,
+  normalizeReadingTrack,
   projectReadingTrackMastery,
   projectReadingProgression,
   persistReadingProgressionTransitions,
@@ -42,8 +43,8 @@ const frequencyEvidence = (examples, counts) => ({
   words: examples.map((item,index)=>({vocabularyContentId:item.vocabularyContentId,perMillion:counts[index],rank:index+1})),
 });
 const firstExamples = [
-  example("食べる", "たべる", "たべる", "taberu"),
-  example("食べ物", "たべもの", "たべ", "tabemono"),
+  example("食べる", "たべる", "た", "taberu"),
+  example("食べ物", "たべもの", "た", "tabemono"),
 ];
 const secondExamples = [
   example("食事", "しょくじ", "しょく", "shokuji", "direct"),
@@ -106,6 +107,14 @@ assert.equal(insufficient.tracks[0].eligibilityReason, "frequency-ranking-incomp
 assert.equal(curriculum.tracks[0].priorityRank, 1, "the track with the highest summed corpus frequency must rank first even if the supplied draft rank says otherwise");
 assert.equal(curriculum.tracks[0].frequencyScore, 900);
 assert.equal(curriculum.tracks[1].frequencyScore, 700);
+
+assert.equal(firstTrack.examples[0].targetReading, "た", "kun’yomi contribution stops before okurigana");
+const invalidOkuriganaAttribution = normalizeReadingTrack({
+  ...firstTrack,
+  examples: [firstTrack.examples[0], { ...firstTrack.examples[1], targetReading: "たべ" }],
+});
+assert.equal(invalidOkuriganaAttribution.examples.length, 1);
+assert.equal(invalidOkuriganaAttribution.eligible, false);
 
 const incompleteFrequency = normalizeReadingCurriculum([{
   ...firstTrack,
