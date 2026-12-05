@@ -74,3 +74,19 @@
   .app-shell .learning-card-back .learning-back-readings{gap:4px;}
   .app-shell .learning-card-back .learning-back-readings .reading{min-height:44px;padding:4px 7px;}
 }
+
+
+/* Progressive reading: one active pronunciation, quiet mastered history. */
+.learning-back-readings .reading-track-list{display:grid;gap:3px;min-width:0}
+.learning-back-readings .reading-track-row{direction:ltr;display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:5px;min-height:44px;padding:3px 4px;border-bottom:1px solid var(--line-soft);border-radius:var(--radius-sm)}
+.learning-back-readings .reading-track-row:last-child{border-bottom:0}
+.learning-back-readings .reading-track-type{grid-column:1;grid-row:1;color:var(--mute);font-size:10px;font-weight:700;line-height:1.05}
+.learning-back-readings .reading-track-value{grid-column:1;grid-row:2;color:var(--ink);font-family:var(--jp-font);font-size:var(--text-md);font-weight:650;line-height:1.1;white-space:nowrap}
+.learning-back-readings .reading-track-status{grid-column:2;grid-row:1 / span 2;color:var(--mute);font-size:10px;line-height:1.2;text-align:end;white-space:nowrap}
+.learning-back-readings .reading-track-row .audio-button{grid-column:3;grid-row:1 / span 2;width:44px;height:44px;min-width:44px;min-height:44px}
+.learning-back-readings .reading-track-row.is-current .reading-track-value{color:var(--sakura);font-weight:800}
+.learning-back-readings .reading-track-row.is-mastered .reading-track-value,.learning-back-readings .reading-track-row.needs-attention .reading-track-value{color:var(--mute)}
+.learning-back-readings .reading-track-row.needs-attention .reading-track-status{font-weight:750}
+.reading-track-word-stimulus{gap:12px}
+.reading-track-word-stimulus strong{font-family:var(--jp-font);font-size:var(--text-display-md);line-height:1.25}
+@media(max-width:380px){.learning-back-readings .reading-track-row{grid-template-columns:minmax(0,1fr) auto 44px;gap:3px;padding-inline:2px}.learning-back-readings .reading-track-status{font-size:9px}}
