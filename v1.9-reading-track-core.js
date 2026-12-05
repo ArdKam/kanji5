@@ -130,8 +130,14 @@ function normalizeExample(raw, character, trackReading) {
   const normalizedTrackReading = normalizeKana(trackReading);
   const normalizedTargetReading = normalizeKana(targetReading);
   const normalizedFullReading = normalizeKana(fullReading);
-  const relationIsPlausible = normalizedTrackReading.startsWith(normalizedTargetReading) ||
-    relation === "sound-change" || relation === "special";
+  const readingBoundary = String(trackReading ?? "").split(/[.\\-]/, 1)[0];
+  const normalizedKanjiReadingPart = normalizeKana(readingBoundary);
+  const usesOkuriganaBoundary = /[.\\-]/.test(String(trackReading ?? ""));
+  const relationIsPlausible = relation === "sound-change" || relation === "special"
+    ? true
+    : (relation === "okurigana" || relation === "inflected") && usesOkuriganaBoundary
+      ? normalizedTargetReading === normalizedKanjiReadingPart
+      : normalizedTrackReading.startsWith(normalizedTargetReading);
   const structurallyValid = Boolean(
     written &&
     written.includes(character) &&
