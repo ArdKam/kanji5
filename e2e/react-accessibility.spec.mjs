@@ -300,24 +300,28 @@ test('Dictionary Writing tab retains interactive stroke-order playback',async({p
   await expect(dialog).toBeVisible();
   await dialog.getByRole("tab",{name:"Writing",exact:true}).click();
   const panel=dialog.locator("#dictionary-section-panel-writing .stroke-order-panel");
-  await enterLearning(page);
-  const card=page.locator("#root .learning-card");
-  await expect(card).toBeVisible({timeout:20000});
-  await card.getByRole("button",{name:"Reveal meaning & readings"}).click();
-  await expect(card).toHaveClass(/is-revealed/,{timeout:10000});
-  const pager=card.locator(".learning-back-page-nav");
-  const nextPage=pager.locator(".learning-back-page-shortcut").last();
-  for(let i=0;i<3;i++){
-    await expect(nextPage).toBeEnabled();
-    await nextPage.dispatchEvent("click");
-    await page.waitForTimeout(520);
-  }
-
-  const panel=card.locator(".learning-back-page.active .stroke-order-panel");
   await expect(panel).toBeVisible();
-  await expect(panel.locator(".stroke-order-stage svg")).toBeVisible({timeout:15000});
-  await expect(panel.locator(".stroke-order-controls button")).toHaveCount(3);
+  await expect(panel.locator("svg")).toBeVisible({timeout:15000});
+  await expect(panel).toHaveAttribute("data-stroke-order-completed","0");
+  await expect(panel.locator(".stroke-order-active")).toHaveCount(1);
   await expect(panel).toHaveAttribute("aria-labelledby","stroke-order-title");
+  const controls=panel.locator(".stroke-order-controls");
+  await expect(controls).toBeVisible();
+  await expect(controls.locator("button")).toHaveCount(3);
+  const playButton=controls.locator(".button.primary");
+  await expect(playButton).toHaveText("Play");
+  await expect(playButton).toHaveAttribute("aria-pressed","false");
+  await playButton.click();
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","true");
+  await expect(playButton).toHaveText("Pause");
+  await expect.poll(async()=>panel.getAttribute("data-stroke-order-completed"),{timeout:2500}).toBe("1");
+  await playButton.click();
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","false");
+  await expect(panel).toHaveAttribute("data-stroke-order-completed","1");
+  await playButton.click();
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","true");
+  await expect.poll(async()=>panel.getAttribute("data-stroke-order-completed"),{timeout:3500}).toBe("3");
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","false");
 });
 
 test('dictionary search exposes a stable no-results state and selection dialog restores focus',async({page})=>{
