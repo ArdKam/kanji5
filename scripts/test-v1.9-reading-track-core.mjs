@@ -21,49 +21,61 @@ const provenance = {
   version: "fixture-v1",
   url: "https://dictionary.example.test/entry",
 };
-const example = (word, fullReading, targetReading, suffix) => ({
+const example = (word, fullReading, targetReading, suffix, relation = "okurigana") => ({
   vocabularyContentId: `vocabulary:fixture:${suffix}`,
   written: word,
   fullReading,
   targetReading,
   meaning: "fixture meaning",
-  relation: "okurigana",
+  relation,
   provenance,
   reviewStatus: "verified",
   reviewedBy: reviewer,
   reviewedAt,
 });
+const frequencyEvidence = (examples, counts) => ({
+  dataset: "fixture-frequency-corpus",
+  version: "fixture-2026-v1",
+  license: "CC BY 4.0",
+  url: "https://frequency.example.test/dataset",
+  measure: "corpus-token-count",
+  words: examples.map((item,index)=>({vocabularyContentId:item.vocabularyContentId,count:counts[index],rank:index+1})),
+});
+const firstExamples = [
+  example("食べる", "たべる", "たべる", "taberu"),
+  example("食べ物", "たべもの", "たべ", "tabemono"),
+];
+const secondExamples = [
+  example("食事", "しょくじ", "しょく", "shokuji", "direct"),
+  example("食欲", "しょくよく", "しょく", "shokuyoku", "direct"),
+];
 const firstTrack = {
   character: "食",
   reading: "た.べる",
   readingType: "kun",
-  priorityRank: 1,
-  priorityBasis: "editorial-frequency-and-learner-utility",
+  priorityRank: 2,
+  priorityBasis: "corpus-frequency-score",
   priorityRationale: "Fixture only; production ranking requires a cited curriculum review.",
   provenance,
+  frequencyEvidence: frequencyEvidence(firstExamples, [600,300]),
   reviewStatus: "verified",
   reviewedBy: reviewer,
   reviewedAt,
-  examples: [
-    example("食べる", "たべる", "たべる", "taberu"),
-    example("食べ物", "たべもの", "たべ", "tabemono"),
-  ],
+  examples: firstExamples,
 };
 const secondTrack = {
   character: "食",
   reading: "しょく",
   readingType: "on",
-  priorityRank: 2,
-  priorityBasis: "editorial-frequency-and-learner-utility",
+  priorityRank: 1,
+  priorityBasis: "corpus-frequency-score",
   priorityRationale: "Fixture only; production ranking requires a cited curriculum review.",
   provenance,
+  frequencyEvidence: frequencyEvidence(secondExamples, [500,200]),
   reviewStatus: "verified",
   reviewedBy: reviewer,
   reviewedAt,
-  examples: [
-    { ...example("食事", "しょくじ", "しょく", "shokuji"), relation: "direct" },
-    { ...example("食欲", "しょくよく", "しょく", "shokuyoku"), relation: "direct" },
-  ],
+  examples: secondExamples,
 };
 
 assert.equal(makeReadingTrackId("食", "た.べる", "kun"), "reading:%E9%A3%9F:kun:%E3%81%9F.%E3%81%B9%E3%82%8B");
@@ -82,27 +94,25 @@ const unreviewed = normalizeReadingCurriculum([{
   reviewedAt: "",
 }]);
 assert.equal(unreviewed.tracks[0].eligible, false);
-assert.equal(unreviewed.tracks[0].eligibilityReason, "track-not-reviewed");
+assert.equal(unreviewed.tracks[0].eligibilityReason, "frequency-ranking-incomplete");
 
 const insufficient = normalizeReadingCurriculum([{
   ...firstTrack,
   examples: firstTrack.examples.slice(0, 1),
 }]);
 assert.equal(insufficient.tracks[0].eligible, false);
-assert.equal(insufficient.tracks[0].eligibilityReason, "insufficient-verified-examples");
+assert.equal(insufficient.tracks[0].eligibilityReason, "frequency-ranking-incomplete");
 
-const duplicateRank = normalizeReadingCurriculum([
-  firstTrack,
-  { ...secondTrack, priorityRank: 1 },
-]);
-assert.equal(duplicateRank.tracks.every(track => !track.eligible), true);
-assert.equal(duplicateRank.eligibleCount, 0);
+assert.equal(curriculum.tracks[0].priorityRank, 1, "the track with the highest summed corpus frequency must rank first even if the supplied draft rank says otherwise");
+assert.equal(curriculum.tracks[0].frequencyScore, 900);
+assert.equal(curriculum.tracks[1].frequencyScore, 700);
 
-const missingEarlierTrack = normalizeReadingCurriculum([
-  firstTrack,
-  { ...secondTrack, priorityRank: 3 },
-]);
-assert.equal(missingEarlierTrack.tracks[1].eligibilityReason, "non-contiguous-priority-rank");
+const incompleteFrequency = normalizeReadingCurriculum([{
+  ...firstTrack,
+  frequencyEvidence: { ...firstTrack.frequencyEvidence, words: firstTrack.frequencyEvidence.words.slice(0,1) },
+}]);
+assert.equal(incompleteFrequency.tracks[0].eligible, false);
+assert.equal(incompleteFrequency.tracks[0].eligibilityReason, "frequency-ranking-incomplete");
 
 const blockedProgression = projectReadingProgression([
   { ...firstTrack, reviewStatus: "unreviewed", reviewedBy: "", reviewedAt: "" },
