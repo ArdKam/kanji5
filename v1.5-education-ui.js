@@ -87,6 +87,7 @@ async function publishV2Exercise(){
  edu.taskId=`${edu.item.character}:${edu.mode}:${contentId}`;
  await boundary.setExercise({mode:edu.mode,prompt,character:edu.item.character,stimulus,choices,answerHint,contentId,contentVersion:'1',provenance,contentStage:edu.contentStage||'retrieval',contentState:edu.contentState||'',modality});
 }
+function uiNode(tag,className='',textValue=null){
   const el=document.createElement(tag);
   if(className)el.className=className;
   if(textValue!==null)el.textContent=String(textValue);
