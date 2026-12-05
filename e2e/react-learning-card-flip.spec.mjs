@@ -196,7 +196,7 @@ test("Again, Hard, Good, Easy keep their order and render scheduler preview or u
   ));
   expect(order).toEqual(["again", "hard", "good", "easy"]);
   for (let index = 0; index < 4; index += 1) {
-    await expect(buttons.nth(index).locator(".rating-interval")).toHaveText(/^(?:—|[1-9]\\d*(?:m|h|d))$/);
+    await expect(buttons.nth(index).locator(".rating-interval")).toHaveText(/^(?:—|[1-9]\d*(?:m|h|d))$/);
   }
 });
 
