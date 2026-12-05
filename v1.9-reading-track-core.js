@@ -246,6 +246,14 @@ export function normalizeReadingCurriculum(records) {
     }
     if (seenIds.has(track.id)) {
       rejected.push({ id: track.id, reason: "duplicate-reading-track" });
+      const duplicateCharacter = text(raw?.character, 8);
+      if (oneKanji(duplicateCharacter)) {
+        const rows = normalized.filter(item => item.character === duplicateCharacter);
+        for (const row of rows) {
+          const index = normalized.indexOf(row);
+          normalized[index] = Object.freeze({ ...row, eligible: false, eligibilityReason: "duplicate-reading-track" });
+        }
+      }
       continue;
     }
     seenIds.add(track.id);
@@ -254,6 +262,12 @@ export function normalizeReadingCurriculum(records) {
 
   const tracks = [];
   const tracksByCharacter = new Map();
+  const blockedCharacters = new Set();
+  for (const raw of Array.isArray(records) ? records : []) {
+    const character = text(raw?.character, 8);
+    if (!oneKanji(character)) continue;
+    if (!normalizeReadingTrack(raw)) blockedCharacters.add(character);
+  }
   for (const track of normalized) {
     const rows = tracksByCharacter.get(track.character) || [];
     rows.push(track);
@@ -264,9 +278,19 @@ export function normalizeReadingCurriculum(records) {
       b.frequencyScore - a.frequencyScore ||
       a.id.localeCompare(b.id)
     );
-    // A partial candidate set must not promote a less-common reading just
-    // because another candidate has missing or unreviewed frequency evidence.
-    const rankingComplete = sorted.length > 0 && sorted.every(row => row.eligible && row.frequencyEvidence.complete);
+    // Ranking is only comparable when all candidates use the same pinned
+    // source, version and measure. Any invalid candidate blocks this kanji.
+    const frequencyContracts = new Set(sorted.map(row => [
+      row.frequencyEvidence.dataset,
+      row.frequencyEvidence.version,
+      row.frequencyEvidence.license,
+      row.frequencyEvidence.url,
+      row.frequencyEvidence.measure,
+    ].join("|")));
+    const rankingComplete = sorted.length > 0 &&
+      !blockedCharacters.has(character) &&
+      frequencyContracts.size === 1 &&
+      sorted.every(row => row.eligible && row.frequencyEvidence.complete);
     sorted.forEach((row, index) => {
       tracks.push(Object.freeze({
         ...row,
