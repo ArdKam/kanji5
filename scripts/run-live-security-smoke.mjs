@@ -308,47 +308,42 @@ async function auditBrowserBehavior(httpEvidence) {
     }
 
     try {
-      await page.locator(".experience-nav .experience-tab").first().click();
-      const card = page.locator("#root .learning-card");
-      await card.waitFor({ state: "visible" });
-      const isRevealed = await card.evaluate(element => element.classList.contains("is-revealed"));
-      if (!isRevealed) await card.getByRole("button", { name: "Reveal meaning & readings" }).click();
-      const shortcut = card.locator('.learning-back-page-shortcut[aria-label="Personal mnemonic"]');
-      await shortcut.waitFor({ state: "visible" });
-      await shortcut.click();
-      await card.locator(".mnemonic-tool").getByRole("button", { name: "Personal mnemonic" }).click();
-      const editor = card.locator(".mnemonic-editor textarea");
-      await editor.waitFor({ state: "visible" });
+      const openDictionaryMnemonic = async () => {
+        await page.locator(".experience-nav .experience-tab").nth(2).click();
+        const search = page.locator(".dictionary-page-search input");
+        await search.waitFor({ state: "visible", timeout: 15000 });
+        await search.fill("湖");
+        const tile = page.locator(".kanji-catalog-tile").filter({ hasText: "湖" });
+        await tile.waitFor({ state: "visible", timeout: 15000 });
+        await tile.click();
+        const detail = page.locator(".dictionary-card-dialog:visible");
+        await detail.waitFor({ state: "visible", timeout: 15000 });
+        await detail.getByRole("tab", { name: "Mnemonic", exact: true }).click();
+        const editor = detail.locator(".dictionary-personal-mnemonic-input");
+        await editor.waitFor({ state: "visible", timeout: 15000 });
+        return { detail, editor };
+      };
+      const { detail, editor } = await openDictionaryMnemonic();
       const payload = '<img id="kanji5-audit-stored-xss" src="/kanji5-audit-missing-image" onerror="window.__KANJI5_AUDIT_STORED_XSS_RAN__=true"><svg id="kanji5-audit-stored-svg" onload="window.__KANJI5_AUDIT_STORED_XSS_RAN__=true"></svg>';
       await editor.fill(payload);
-      await card.getByRole("button", { name: "Save mnemonic" }).click();
+      await detail.getByRole("button", { name: "Save mnemonic" }).click();
       await page.waitForTimeout(250);
 
       const afterSave = await page.evaluate(() => ({
         executed: Boolean(window.__KANJI5_AUDIT_STORED_XSS_RAN__),
         injectedNodes: document.querySelectorAll("#root #kanji5-audit-stored-xss, #root #kanji5-audit-stored-svg, #root [onerror], #root [onload]").length,
       }));
-      record("BROWSER_STORED_XSS_PERSONAL_MNEMONIC", !afterSave.executed && afterSave.injectedNodes === 0, "CRITICAL", "Saved mnemonic remained inert data; no payload nodes or execution observed", "Saved mnemonic rendered active payload markup or executed a payload. Marker=" + afterSave.executed + ", payloadNodes=" + afterSave.injectedNodes);
+      record("BROWSER_STORED_XSS_PERSONAL_MNEMONIC", !afterSave.executed && afterSave.injectedNodes === 0, "CRITICAL", "Saved mnemonic remained inert data; no payload nodes or execution observed", "Saved mnemonic rendered active markup or executed a payload. Marker=" + afterSave.executed + ", payloadNodes=" + afterSave.injectedNodes);
 
       await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
-      const reloadedCard = page.locator("#root .learning-card");
-      await reloadedCard.waitFor({ state: "visible", timeout: 20000 });
-      const revealedAfterReload = await reloadedCard.evaluate(element => element.classList.contains("is-revealed"));
-      if (!revealedAfterReload) await reloadedCard.getByRole("button", { name: "Reveal meaning & readings" }).click();
-      const reloadedShortcut = reloadedCard.locator('.learning-back-page-shortcut[aria-label="Personal mnemonic"]');
-      await reloadedShortcut.waitFor({ state: "visible", timeout: 10000 });
-      await reloadedShortcut.click();
-      const activeMnemonicPage = reloadedCard.locator(".learning-back-page.active .mnemonic-page");
-      await activeMnemonicPage.waitFor({ state: "visible", timeout: 10000 });
-      // The saved mnemonic should already render on the active mnemonic page after reload.
-      // Do not click the editor/action button: that is unnecessary for testing persisted XSS and
-      // can change the view state in ways that make the browser probe brittle.
+      await openDictionaryMnemonic();
       await page.waitForTimeout(500);
       const afterReload = await page.evaluate(() => ({
         executed: Boolean(window.__KANJI5_AUDIT_STORED_XSS_RAN__),
         injectedNodes: document.querySelectorAll("#root #kanji5-audit-stored-xss, #root #kanji5-audit-stored-svg, #root [onerror], #root [onload]").length,
       }));
       record("BROWSER_STORED_XSS_AFTER_RELOAD", !afterReload.executed && afterReload.injectedNodes === 0, "CRITICAL", "Persisted mnemonic remained inert after reload", "Persisted mnemonic became active markup or executed after reload. Marker=" + afterReload.executed + ", payloadNodes=" + afterReload.injectedNodes);
+
     } catch (error) {
       fail("BROWSER_STORED_XSS_PERSONAL_MNEMONIC", "CRITICAL", "Stored-XSS browser test was inconclusive: " + String(error?.message || error));
     }
