@@ -56,6 +56,46 @@ export function makeReadingTrackMasteryEvidenceId(trackId) {
   return contentId;
 }
 
+function normalizeFrequencyEvidence(raw, examples) {
+  const source = safeObject(raw);
+  const dataset = text(source.dataset, 120);
+  const version = text(source.version, 80);
+  const license = text(source.license, 80);
+  const url = text(source.url, 500);
+  const measure = String(source.measure || "").trim();
+  const rawWords = Array.isArray(source.words) ? source.words : [];
+  const words = rawWords.map(row => {
+    const item = safeObject(row);
+    const vocabularyContentId = text(item.vocabularyContentId, 120);
+    const count = Number(item.count);
+    const rank = Number(item.rank);
+    if (!vocabularyContentId.startsWith("vocabulary:") || !Number.isFinite(count) || count <= 0) return null;
+    return Object.freeze({ vocabularyContentId, count, rank: Number.isInteger(rank) && rank > 0 ? rank : null });
+  }).filter(Boolean);
+  const byId = new Map(words.map(row => [row.vocabularyContentId, row]));
+  const exampleIds = examples.map(example => example.vocabularyContentId);
+  const complete = Boolean(
+    dataset && version && license && validSourceUrl(url) &&
+    measure === "corpus-token-count" &&
+    exampleIds.length >= READING_TRACK_POLICY.minimumVerifiedExamples &&
+    exampleIds.every(id => byId.has(id)) &&
+    new Set(exampleIds).size === exampleIds.length
+  );
+  const frequencyScore = complete
+    ? exampleIds.reduce((sum, id) => sum + (byId.get(id)?.count || 0), 0)
+    : 0;
+  return Object.freeze({
+    dataset,
+    version,
+    license,
+    url,
+    measure,
+    words: Object.freeze(words),
+    complete,
+    frequencyScore,
+  });
+}
+
 function normalizeExample(raw, character, trackReading) {
   const source = safeObject(raw);
   const written = text(source.written, 120);
@@ -112,8 +152,8 @@ export function normalizeReadingTrack(raw) {
   const character = text(source.character, 8);
   const reading = text(source.reading, 80);
   const readingType = String(source.readingType || "").trim().toLowerCase();
-  const priorityRank = Number(source.priorityRank);
-  if (!oneKanji(character) || !kanaOnly(reading) || !READING_TYPES.has(readingType) || !Number.isInteger(priorityRank) || priorityRank < 1) {
+  const priorityRank = Math.max(0, Math.floor(Number(source.priorityRank) || 0));
+  if (!oneKanji(character) || !kanaOnly(reading) || !READING_TYPES.has(readingType)) {
     return null;
   }
   const id = makeReadingTrackId(character, reading, readingType);
@@ -146,14 +186,17 @@ export function normalizeReadingTrack(raw) {
   }
   const allExamplesReviewed = uniqueExamples.length >= READING_TRACK_POLICY.minimumVerifiedExamples &&
     uniqueExamples.every(example => example.reviewStatus === "verified");
-  const eligible = reviewStatus === "verified" && allExamplesReviewed;
+  const frequencyEvidence = normalizeFrequencyEvidence(source.frequencyEvidence, uniqueExamples);
+  const eligible = reviewStatus === "verified" && allExamplesReviewed && frequencyEvidence.complete;
   const eligibilityReason = eligible
     ? "verified-content-ready"
     : reviewStatus !== "verified"
       ? "track-not-reviewed"
       : uniqueExamples.length < READING_TRACK_POLICY.minimumVerifiedExamples
         ? "insufficient-verified-examples"
-        : "example-not-reviewed";
+        : !allExamplesReviewed
+          ? "example-not-reviewed"
+          : "frequency-evidence-incomplete";
   return Object.freeze({
     schemaVersion: READING_TRACK_SCHEMA_VERSION,
     id,
@@ -161,6 +204,8 @@ export function normalizeReadingTrack(raw) {
     reading,
     readingType,
     priorityRank,
+    frequencyEvidence,
+    frequencyScore: frequencyEvidence.frequencyScore,
     priorityBasis: text(source.priorityBasis, 120),
     priorityRationale: text(source.priorityRationale, 360),
     provenance: Object.freeze({ source: sourceName || "unknown", version: sourceVersion || null, url: sourceUrl || null }),
@@ -191,29 +236,29 @@ export function normalizeReadingCurriculum(records) {
     normalized.push(track);
   }
 
-  const ranksByCharacter = new Map();
-  for (const track of normalized) {
-    const rows = ranksByCharacter.get(track.character) || [];
-    rows.push(track);
-    ranksByCharacter.set(track.character, rows);
-  }
   const tracks = [];
-  for (const [character, rows] of ranksByCharacter) {
-    const counts = new Map();
-    for (const row of rows) counts.set(row.priorityRank, (counts.get(row.priorityRank) || 0) + 1);
-    const duplicateRanks = new Set([...counts].filter(([, count]) => count > 1).map(([rank]) => rank));
-    const sorted = rows.slice().sort((a, b) => a.priorityRank - b.priorityRank || a.id.localeCompare(b.id));
-    let expectedRank = 1;
-    for (const row of sorted) {
-      let next = row;
-      if (duplicateRanks.has(row.priorityRank)) {
-        next = Object.freeze({ ...row, eligible: false, eligibilityReason: "duplicate-priority-rank" });
-      } else if (row.priorityRank !== expectedRank) {
-        next = Object.freeze({ ...row, eligible: false, eligibilityReason: "non-contiguous-priority-rank" });
-      }
-      tracks.push(next);
-      expectedRank = Math.max(expectedRank, row.priorityRank + 1);
-    }
+  const tracksByCharacter = new Map();
+  for (const track of normalized) {
+    const rows = tracksByCharacter.get(track.character) || [];
+    rows.push(track);
+    tracksByCharacter.set(track.character, rows);
+  }
+  for (const [character, rows] of tracksByCharacter) {
+    const sorted = rows.slice().sort((a, b) =>
+      b.frequencyScore - a.frequencyScore ||
+      a.id.localeCompare(b.id)
+    );
+    // A partial candidate set must not promote a less-common reading just
+    // because another candidate has missing or unreviewed frequency evidence.
+    const rankingComplete = sorted.length > 0 && sorted.every(row => row.eligible && row.frequencyEvidence.complete);
+    sorted.forEach((row, index) => {
+      tracks.push(Object.freeze({
+        ...row,
+        priorityRank: index + 1,
+        eligible: rankingComplete,
+        eligibilityReason: rankingComplete ? "verified-content-ready" : "frequency-ranking-incomplete",
+      }));
+    });
   }
   tracks.sort((a, b) => a.character.localeCompare(b.character) || a.priorityRank - b.priorityRank || a.id.localeCompare(b.id));
   return Object.freeze({
