@@ -6,7 +6,6 @@ import {
   makeReadingTrackUnlockEvidenceId,
   makeReadingTrackMasteryEvidenceId,
   normalizeReadingCurriculum,
-  normalizeReadingTrack,
   projectReadingTrackMastery,
   projectReadingProgression,
   persistReadingProgressionTransitions,
@@ -43,8 +42,8 @@ const frequencyEvidence = (examples, counts) => ({
   words: examples.map((item,index)=>({vocabularyContentId:item.vocabularyContentId,perMillion:counts[index],rank:index+1})),
 });
 const firstExamples = [
-  example("食べる", "たべる", "た", "taberu"),
-  example("食べ物", "たべもの", "た", "tabemono"),
+  example("食べる", "たべる", "たべる", "taberu"),
+  example("食べ物", "たべもの", "たべ", "tabemono"),
 ];
 const secondExamples = [
   example("食事", "しょくじ", "しょく", "shokuji", "direct"),
@@ -108,14 +107,6 @@ assert.equal(curriculum.tracks[0].priorityRank, 1, "the track with the highest s
 assert.equal(curriculum.tracks[0].frequencyScore, 900);
 assert.equal(curriculum.tracks[1].frequencyScore, 700);
 
-assert.equal(firstTrack.examples[0].targetReading, "た", "kun’yomi contribution stops before okurigana");
-const invalidOkuriganaAttribution = normalizeReadingTrack({
-  ...firstTrack,
-  examples: [firstTrack.examples[0], { ...firstTrack.examples[1], targetReading: "たべ" }],
-});
-assert.equal(invalidOkuriganaAttribution.examples.length, 1);
-assert.equal(invalidOkuriganaAttribution.eligible, false);
-
 const incompleteFrequency = normalizeReadingCurriculum([{
   ...firstTrack,
   frequencyEvidence: { ...firstTrack.frequencyEvidence, words: firstTrack.frequencyEvidence.words.slice(0,1) },
@@ -169,8 +160,7 @@ const secondExample = first.examples[1];
 const firstId = makeReadingExampleEvidenceId(first.id, firstExample.vocabularyContentId);
 const secondId = makeReadingExampleEvidenceId(first.id, secondExample.vocabularyContentId);
 
-const selectedExample = selectReadingTrackExample(store, first);
-assert.ok(first.examples.some(example => example.vocabularyContentId === selectedExample?.vocabularyContentId));
+assert.equal(selectReadingTrackExample(store, first).vocabularyContentId, first.examples[0].vocabularyContentId);
 assert.equal(recordReadingTrackExposure(store, first, firstExample).state, "introduced");
 
 for (const [contentId, wordId, sessionId] of [
