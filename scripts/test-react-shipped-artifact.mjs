@@ -43,10 +43,16 @@ if(/data-kanji5-account-injected/.test(reactJs)) throw new Error("SHIPPED_REACT_
 console.log("Shipped React JS parses as valid JavaScript.");
 
 const reactAssetDirectory="react-dist/assets";
-const lazyReactJs=fs.existsSync(reactAssetDirectory)
-  ? fs.readdirSync(reactAssetDirectory).filter(name=>/\.js$/.test(name)).map(name=>fs.readFileSync(reactAssetDirectory+"/"+name,"utf8"))
+const lazyReactJsNames=fs.existsSync(reactAssetDirectory)
+  ? fs.readdirSync(reactAssetDirectory).filter(name=>/\.js$/.test(name))
   : [];
+const lazyReactJs=lazyReactJsNames.map(name=>fs.readFileSync(reactAssetDirectory+"/"+name,"utf8"));
 const allReactJs=[reactJs,...lazyReactJs].join("\n");
+const hasPreparedMnemonicCoreChunk=lazyReactJsNames.some(name=>/^prepared-mnemonic-core-.*\.js$/.test(name));
+if(!/mnemonic-support/.test(allReactJs)||!/prepared-mnemonic-panel/.test(allReactJs)||!hasPreparedMnemonicCoreChunk){
+  throw new Error("SHIPPED_REACT_JS_MISSING_MNEMONIC_SUPPORT_OR_PREPARED_MNEMONIC_ASSETS");
+}
+console.log("Shipped React JS assets contain mnemonic support, the Dictionary prepared-mnemonic panel, and its lazy data chunk.");
 if(!/learning-answer-layout/.test(allReactJs)||!/learning-answer-dictionary-link/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SIMPLIFIED_LEARNING_ANSWER_SURFACE");
 if(!/overflow-y:auto/.test(allReactJs)||!/overscroll-behavior:contain/.test(allReactJs)||!/scrollIntoView/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_LEARNING_ANSWER_SCROLL_BEHAVIOR");
 if(!/\.learning-card-back \.learning-answer-layout\s*\{/.test(allReactJs)||!/\.learning-card-back \.learning-back-footer/.test(allReactJs)) throw new Error("SHIPPED_REACT_JS_MISSING_SINGLE_SURFACE_REVIEW_LAYOUT");
