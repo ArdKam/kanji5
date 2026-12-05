@@ -8,6 +8,10 @@ import {
   normalizeReadingCurriculum,
   projectReadingTrackMastery,
   projectReadingProgression,
+  persistReadingProgressionTransitions,
+  recordReadingTrackExposure,
+  recordReadingTrackOutcome,
+  selectReadingTrackExample,
 } from "../v1.9-reading-track-core.js";
 
 const reviewer = "curriculum-fixture-review";
@@ -87,6 +91,26 @@ const insufficient = normalizeReadingCurriculum([{
 assert.equal(insufficient.tracks[0].eligible, false);
 assert.equal(insufficient.tracks[0].eligibilityReason, "insufficient-verified-examples");
 
+const duplicateRank = normalizeReadingCurriculum([
+  firstTrack,
+  { ...secondTrack, priorityRank: 1 },
+]);
+assert.equal(duplicateRank.tracks.every(track => !track.eligible), true);
+assert.equal(duplicateRank.eligibleCount, 0);
+
+const missingEarlierTrack = normalizeReadingCurriculum([
+  firstTrack,
+  { ...secondTrack, priorityRank: 3 },
+]);
+assert.equal(missingEarlierTrack.tracks[1].eligibilityReason, "non-contiguous-priority-rank");
+
+const blockedProgression = projectReadingProgression([
+  { ...firstTrack, reviewStatus: "unreviewed", reviewedBy: "", reviewedAt: "" },
+  secondTrack,
+], [], { character: "食" });
+assert.equal(blockedProgression.currentTrack, null);
+assert.equal(blockedProgression.tracks[1].unlocked, false);
+
 const first = curriculum.tracks[0];
 const second = curriculum.tracks[1];
 let components = {};
@@ -103,6 +127,9 @@ const firstExample = first.examples[0];
 const secondExample = first.examples[1];
 const firstId = makeReadingExampleEvidenceId(first.id, firstExample.vocabularyContentId);
 const secondId = makeReadingExampleEvidenceId(first.id, secondExample.vocabularyContentId);
+
+assert.equal(selectReadingTrackExample(store, first).vocabularyContentId, first.examples[0].vocabularyContentId);
+assert.equal(recordReadingTrackExposure(store, first, firstExample).state, "introduced");
 
 for (const [contentId, wordId, sessionId] of [
   [firstId, firstExample.vocabularyContentId, "session-1"],
@@ -131,6 +158,7 @@ assert.equal(readingRecords.length, 2);
 const mastered = projectReadingTrackMastery(first, readingRecords);
 assert.equal(mastered.state, "mastered");
 assert.equal(mastered.mastered, true);
+assert.equal(mastered.hasMastered, true);
 assert.equal(mastered.attempts, 4);
 assert.equal(mastered.accuracy, 1);
 assert.equal(mastered.vocabularyItems, 2);
@@ -143,38 +171,75 @@ assert.deepEqual(progression.newlyUnlockedTrackIds, [second.id]);
 assert.equal(progression.tracks[0].mastered, true);
 assert.equal(progression.tracks[1].unlocked, true);
 
-store.recordExposure({
-  mode: "reading",
-  contentId: makeReadingTrackUnlockEvidenceId(second.id),
-  character: "食",
-  contentKind: "reading-track-unlock",
-  readingTrackId: second.id,
-  provenance: "fixture",
-});
-const persistedUnlocks = store.list("reading", { character: "食" });
-const afterUnlockMarker = projectReadingProgression([firstTrack, secondTrack], persistedUnlocks, { character: "食" });
-assert.deepEqual(afterUnlockMarker.newlyUnlockedTrackIds, []);
-assert.equal(afterUnlockMarker.currentTrackId, second.id);
+const persistedTransitions = persistReadingProgressionTransitions(store, progression);
+assert.deepEqual(persistedTransitions.mastered, [first.id]);
+assert.deepEqual(persistedTransitions.unlocked, [second.id]);
+const persistedRecords = store.list("reading", { character: "食" });
+const afterPersistence = projectReadingProgression([firstTrack, secondTrack], persistedRecords, { character: "食" });
+assert.deepEqual(afterPersistence.newlyUnlockedTrackIds, []);
+assert.deepEqual(afterPersistence.newlyMasteredTrackIds, []);
+assert.equal(afterPersistence.currentTrackId, second.id);
 
 const secondTrackExample = second.examples[0];
 const secondExampleId = makeReadingExampleEvidenceId(second.id, secondTrackExample.vocabularyContentId);
 const beforeAssisted = store.get("reading", secondExampleId);
-store.recordOutcome({
-  mode: "reading",
-  contentId: secondExampleId,
-  character: "食",
-  contentKind: "reading-track-word",
-  readingTrackId: second.id,
-  vocabularyContentId: secondExample.vocabularyContentId,
+recordReadingTrackExposure(store, second, secondTrackExample);
+const assisted = recordReadingTrackOutcome(store, second, secondTrackExample, {
   outcome: "correct",
   independent: false,
   recovery: true,
   attemptType: "guided_recovery",
   sessionId: "session-assisted",
 });
-const afterAssisted = store.get("reading", secondExampleId);
-assert.equal(afterAssisted.independentPracticeCount, beforeAssisted?.independentPracticeCount || 0);
-assert.deepEqual(afterAssisted.sessionIds, beforeAssisted?.sessionIds || []);
+assert.equal(assisted.independentPracticeCount, beforeAssisted?.independentPracticeCount || 0);
+assert.deepEqual(assisted.sessionIds, beforeAssisted?.sessionIds || []);
+
+const secondExampleDifferentTrack = second.examples[1];
+recordReadingTrackOutcome(store, second, secondExampleDifferentTrack, {
+  outcome: "correct",
+  independent: true,
+  recovery: false,
+  attemptType: "free_recall",
+  sessionId: "session-3",
+});
+const persistedSecondRecords = store.list("reading", { character: "食" });
+const secondTrackProgress = projectReadingTrackMastery(second, persistedSecondRecords);
+assert.equal(secondTrackProgress.attempts, 1);
+assert.equal(secondTrackProgress.sessions, 1);
+assert.equal(secondTrackProgress.mastered, false);
+
+store.recordOutcome({
+  mode: "reading",
+  contentId: firstId,
+  character: "食",
+  contentKind: "reading-track-word",
+  readingTrackId: first.id,
+  vocabularyContentId: firstExample.vocabularyContentId,
+  outcome: "wrong",
+  independent: true,
+  recovery: false,
+  attemptType: "free_recall",
+  sessionId: "session-3",
+});
+store.recordOutcome({
+  mode: "reading",
+  contentId: firstId,
+  character: "食",
+  contentKind: "reading-track-word",
+  readingTrackId: first.id,
+  vocabularyContentId: firstExample.vocabularyContentId,
+  outcome: "wrong",
+  independent: true,
+  recovery: false,
+  attemptType: "free_recall",
+  sessionId: "session-4",
+});
+const afterMaintenance = projectReadingProgression([firstTrack, secondTrack], store.list("reading", { character: "食" }), { character: "食" });
+assert.equal(afterMaintenance.tracks[0].mastered, true);
+assert.equal(afterMaintenance.tracks[0].maintenanceAttention, true);
+assert.equal(afterMaintenance.tracks[0].mastery.state, "weak");
+assert.equal(afterMaintenance.tracks[1].unlocked, true);
+assert.equal(afterMaintenance.currentTrackId, second.id);
 
 const legacyComponents = {
   v19ContentEvidence: {
