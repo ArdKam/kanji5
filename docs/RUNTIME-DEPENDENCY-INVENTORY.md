@@ -29,6 +29,8 @@ React remains presentation-only.
 | `v1.9-*.js` | active | Learner model, adaptive planner, recovery, evaluation, integrity and v2 boundary |
 | `v1.9-v2-contract-core.js` | active | Structured presentation contract |
 | `v1.9-v2-boundary.js` | active | Browser-facing runtime/presentation boundary |
+| `v1.9-reading-track-core.js` / `v1.9-reading-track-curriculum.js` | active lazy | Reading-specific evidence/progression policy and reviewed curriculum registry |
+| `v1.9-content-evidence.js` | active | Shared vocabulary/context/reading content-level evidence store |
 | `v2-custom-study-core.js` | active lazy | Custom-study selection core |
 | `supabase-sync.js` | active | Remote transport/sync only |
 | `account-fallback.js` | active compatibility | Account fallback shell integration |
