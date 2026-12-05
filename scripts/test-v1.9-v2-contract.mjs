@@ -12,6 +12,24 @@ const exercise=buildExerciseViewModel({mode:'production',prompt:'Select the Kanj
 assert.equal(exercise.mode,'production');assert.equal(exercise.character,'学');assert.equal(exercise.contentId,'42');assert.equal(exercise.exercise,'typed-kanji-production');assert.equal(exercise.modality,'independent-typed-production');assert.deepEqual(exercise.choices,['学','字','校','字']);
 const learning=buildLearningCardViewModel({active:true,character:'学',isNew:true,revealed:false,meanings:['study','learning'],on:['ガク'],kun:['まなぶ'],hint:'Learn this kanji'});
 assert.equal(learning.kind,'learning-card');assert.equal(learning.character,'学');assert.equal(learning.isNew,true);assert.equal(learning.revealed,false);assert.deepEqual(learning.meanings,['study','learning']);assert.deepEqual(learning.learnerMeanings.primary,['study','learning']);assert.deepEqual(learning.learnerReadings.coreOn,['ガク']);assert.deepEqual(learning.learnerReadings.coreKun,['まなぶ']);
+const learningWithProgression=buildLearningCardViewModel({
+  character:'食',on:['ショク'],kun:['た.べる'],
+  readingProgression:{
+    schemaVersion:1,kind:'reading-progression',character:'食',available:true,currentTrackId:'reading:食:kun:たべる',
+    tracks:[{
+      id:'reading:食:kun:たべる',character:'食',reading:'た.べる',readingType:'kun',priorityRank:1,
+      priorityBasis:'frequency',priorityRationale:'fixture',eligible:true,eligibilityReason:'verified-content-ready',
+      reviewStatus:'verified',unlocked:true,mastered:false,maintenanceAttention:false,
+      examples:[{vocabularyContentId:'vocabulary:fixture:taberu',written:'食べる',fullReading:'たべる',targetReading:'たべる',meaning:'eat',relation:'direct',reviewStatus:'verified',provenance:{source:'fixture',version:'1',url:'https://example.test/entry'}}],
+      mastery:{state:'learning',mastered:false,hasMastered:false,attempts:2,correct:1,accuracy:.5,vocabularyItems:1,sessions:1,exposureCount:1,recentWrongCount:0,maintenanceAttention:false,confidence:.25}
+    }],
+    unlockedTrackIds:['reading:食:kun:たべる'],newlyUnlockedTrackIds:[],newlyMasteredTrackIds:[],completed:false,unavailableCount:0
+  }
+});
+assert.equal(learningWithProgression.readingProgression.currentTrackId,'reading:食:kun:たべる');
+assert.equal(learningWithProgression.readingProgression.currentTrack?.examples[0].fullReading,'たべる');
+assert.equal(learningWithProgression.readingProgression.tracks[0].mastery.accuracy,.5);
+assert.equal(buildLearningCardViewModel({character:'食',readingProgression:{available:true,tracks:[{id:'bad',character:'食'}]}}).readingProgression?.tracks.length,0);
 const feedback=buildFeedbackViewModel({mode:'reading',outcome:'near_miss',score:0.7,retryCount:1,recovered:true});
 assert.equal(feedback.outcome,'near_miss');assert.equal(feedback.recovered,true);assert.equal(feedback.retryCount,1);
 const learner=buildLearnerSkillSummary({version:'1.9.0-learner-model',attributes:{reading:{state:'weak',accuracy:.4,recentAccuracy:.3,confidence:.6,momentum:-.2,attempts:5,recentAttempts:3,repeatedFailure:true}}});
