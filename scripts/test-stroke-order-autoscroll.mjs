@@ -1,46 +1,62 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("../frontend/src/app/StrokeOrderViewer.tsx", import.meta.url), "utf8");
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+const [viewer, app, back, dictionaryPage, dictionaryCard, baseStyles, enhancementStyles, dictionaryStyles, accessibilityE2E, personalE2E] = await Promise.all([
+  read("../frontend/src/app/StrokeOrderViewer.tsx"),
+  read("../frontend/src/app/App.tsx"),
+  read("../frontend/src/app/LearningCardBack.tsx"),
+  read("../frontend/src/app/DictionaryPage.tsx"),
+  read("../frontend/src/app/DictionaryKanjiCard.tsx"),
+  read("../frontend/src/styles.css"),
+  read("../frontend/src/app/learning-card-enhancements.css"),
+  read("../frontend/src/app/dictionary-page.css"),
+  read("../e2e/react-accessibility.spec.mjs"),
+  read("../e2e/react-personal-mnemonic.spec.mjs"),
+]);
 
-assert.doesNotMatch(source, /stroke-order-tool-trigger/);
-assert.doesNotMatch(source, /const \[expanded/);
-assert.doesNotMatch(source, /scrollAfterExpandRef/);
-assert.doesNotMatch(source, /openLearningTool/);
-assert.doesNotMatch(source, /closeLearningTool/);
-assert.match(source, /className="stroke-order-panel is-expanded"/);
-assert.match(source, /className="stroke-order-progress" role="status" aria-live="polite"/);
-assert.match(source, /data-stroke-order-open="true"/);
-assert.match(source, /pathsState\.character===activeCharacter/);
-assert.match(source, /requestCharacter===activeCharacter/);
-assert.match(source, /normalizeStrokeOrderCharacter\(character\)/);
+assert.doesNotMatch(viewer, /stroke-order-tool-trigger/);
+assert.doesNotMatch(viewer, /const \[expanded/);
+assert.doesNotMatch(viewer, /scrollAfterExpandRef/);
+assert.doesNotMatch(viewer, /openLearningTool/);
+assert.doesNotMatch(viewer, /closeLearningTool/);
+assert.match(viewer, /className="stroke-order-panel is-expanded"/);
+assert.match(viewer, /className="stroke-order-progress" role="status" aria-live="polite"/);
+assert.match(viewer, /data-stroke-order-open="true"/);
+assert.match(viewer, /pathsState\.character===activeCharacter/);
+assert.match(viewer, /requestCharacter===activeCharacter/);
+assert.match(viewer, /normalizeStrokeOrderCharacter\(character\)/);
 
-const app = await readFile(new URL("../frontend/src/app/App.tsx", import.meta.url), "utf8");
-assert.match(app, /mnemonicDialogRef=useModalDialog\(mnemonicEditing,closeMnemonicEditor\)/);
-assert.match(app, /className="dialog secondary-page-dialog mnemonic-edit-dialog"/);
-assert.match(app, /id="personal-mnemonic-textarea" autoFocus value=\{mnemonicDraft\} rows=\{7\} maxLength=\{600\}/);
-assert.match(app, /aria-controls="personal-mnemonic-editor"/);
-assert.doesNotMatch(app, /mnemonicToolRef|scrollMnemonicEditorIntoView/);
-assert.doesNotMatch(app, /mnemonicEditing\?" is-open"/);
+const writingStart = dictionaryCard.indexOf('if (activeSection === "writing")');
+const vocabularyStart = dictionaryCard.indexOf('if (activeSection === "vocabulary")', writingStart);
+const writingMarkup = dictionaryCard.slice(writingStart, vocabularyStart);
+assert.ok(writingStart >= 0 && vocabularyStart > writingStart, "Dictionary Writing panel must remain a distinct tab");
+assert.match(writingMarkup, /<StrokeOrderViewer character=\{item\.character\} language=\{language\} \/>/);
+assert.doesNotMatch(writingMarkup, /mode="dictionary-loop"/, "Dictionary Writing must retain the full stroke viewer rather than the compact autoplay preview");
+assert.match(writingMarkup, /<HandwritingPractice/);
 
-const enhancementStyles = await readFile(new URL("../frontend/src/app/learning-card-enhancements.css", import.meta.url), "utf8");
-assert.match(enhancementStyles, /\.mnemonic-edit-dialog \.mnemonic-editor textarea/);
-assert.match(enhancementStyles, /min-height:\s*220px/);
-assert.match(enhancementStyles, /\.kanji-structure-dialog\.dialog\.secondary-page-dialog/);
-assert.match(enhancementStyles, /\.learning-card \.learning-card-back \.stroke-order-controls\{grid-template-columns:minmax\(0,1fr\) minmax\(104px,auto\) minmax\(0,1fr\)/);
-const styles = await readFile(new URL("../frontend/src/styles.css", import.meta.url), "utf8");
-assert.match(styles, /\.kanji-structure-preview-action,.kanji-structure-preview-action-placeholder\{min-height:46px;\}/);
-assert.ok(styles.includes(".dialog.secondary-page-dialog:is(.learning-reference-dialog,.kanji-structure-dialog,.mnemonic-edit-dialog):not([open]){display:none}"), "Detail dialogs must be hidden by the base stylesheet before lazy styles load");
-assert.match(styles, /\.learning-card-back \.learning-back-overview,/);
-assert.match(styles, /\.learning-card\[data-card-density="dense"\] \.learning-back-overview/);
-assert.match(styles, /grid-template-columns:minmax\(0,1fr\);/);
-assert.doesNotMatch(styles, /\.learning-card\[data-card-density="dense"\] \.learning-back-overview\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+assert.doesNotMatch(app, /mnemonicDialogRef|mnemonicEditing|mnemonicDraft|personal-mnemonic-textarea/);
+assert.match(back, /learning-answer-layout/);
+assert.doesNotMatch(back, /MnemonicSupportPanel|StrokeOrderViewer|mnemonic-editor/);
+assert.match(dictionaryPage, /className="dictionary-personal-mnemonic-input"/);
+assert.match(dictionaryPage, /getMnemonic\(item\.character\)/);
+assert.match(dictionaryPage, /saveMnemonic\(item\.character, next\)/);
+assert.match(dictionaryPage, /<MnemonicSupportPanel/);
+assert.match(dictionaryPage, /buildPreparedMnemonic\(item/);
+assert.match(dictionaryPage, /Copy curated story/);
+assert.match(dictionaryPage, /data-mnemonic-source=\{prepared\.source\}/);
 
-const e2e = await readFile(new URL("../e2e/react-learning-card-flip.spec.mjs", import.meta.url), "utf8");
-assert.match(e2e, /learning card keeps the Stroke Order page directly open/);
-assert.match(e2e, /learning card exposes four full-content back pages in Persian and English/);
-assert.match(e2e, /learning card keeps the Stroke Order page directly open/);
-assert.doesNotMatch(e2e, /stroke-order replay auto-scrolls the expanded viewer fully into view/);
-assert.match(e2e, /personal mnemonic editor is a usable modal and cancel restores unsaved changes/);
+assert.match(enhancementStyles, /\.learning-card-back \.learning-answer-layout\s*\{/);
+assert.match(enhancementStyles, /overflow-y:\s*auto/);
+assert.match(enhancementStyles, /overscroll-behavior:\s*contain/);
+assert.match(enhancementStyles, /\.learning-card-back \.learning-back-footer/);
+assert.match(baseStyles, /\.stroke-order-controls\s*\{[\s\S]*?grid-template-columns/);
+assert.ok(dictionaryStyles.includes(".dictionary-learning-reference-details"), "Dictionary detail styling must keep reviewed Learning references readable");
 
-console.log("Stroke-order interaction and learning-modal source contracts passed.");
+assert.match(accessibilityE2E, /Dictionary Writing tab retains interactive stroke-order playback/);
+assert.match(accessibilityE2E, /const controls=panel\.locator\("\.stroke-order-controls"\)/);
+assert.match(accessibilityE2E, /controls\.locator\("button"\)/);
+assert.match(personalE2E, /personal mnemonic can be saved, edited, cleared, and survives a reload in Dictionary/);
+assert.match(personalE2E, /unsaved dictionary mnemonic drafts survive tab switches/);
+
+console.log("Dictionary stroke-order and mnemonic destination contracts passed.");

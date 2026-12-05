@@ -199,32 +199,15 @@ test('learning card reveal moves focus out of the aria-hidden face and emits no 
 });
 
 
-test('changing the learning-card information page clears focus before hiding the previous page', async ({page})=>{
-  const ariaWarnings=[];
-  page.on('console',message=>{
-    if(message.type()==='warning'&&message.text().includes('Blocked aria-hidden')) ariaWarnings.push(message.text());
-  });
-
+test('learning-card back is a single answer surface without internal page navigation', async ({page})=>{
   await clean(page);
   await enterLearning(page);
   const card=page.locator('#root .learning-card');
-  await card.getByRole('button',{name:'نمایش معنی و خوانش‌ها'}).click();
-  await expect(card.locator('.learning-back-page.active')).toBeVisible();
-
-  const overviewAudio=card.locator('.learning-back-page.active .audio-button').first();
-  await expect(overviewAudio).toBeVisible();
-  await overviewAudio.focus();
-  await expect(overviewAudio).toBeFocused();
-
-  await card.locator('.learning-back-page-nav .learning-back-page-shortcut').nth(1).click();
-  await expect(card.locator('.learning-back-page.active')).toHaveAttribute('aria-label','نمونهٔ واژگانی');
-  await expect.poll(async()=>page.evaluate(()=>{
-    const active=document.activeElement;
-    const hiddenPage=document.querySelector('.learning-back-page[aria-hidden="true"]');
-    return active instanceof Node&&hiddenPage?.contains(active)===true;
-  })).toBe(false);
-
-  expect(ariaWarnings).toEqual([]);
+  await card.locator('.learning-card-front .button.primary.wide').click();
+  await expect(card.locator('.learning-answer-layout')).toBeVisible();
+  await expect(card.locator('.learning-back-page, .learning-back-page-nav, .learning-back-pager-shell')).toHaveCount(0);
+  await expect(card.locator('.learning-answer-dictionary-link')).toBeVisible();
+  await expect(card.locator('.learning-back-footer .rating-grid .rating')).toHaveCount(4);
 });
 
 test('rating a revealed learning card clears focus before the back face is hidden', async ({page})=>{
@@ -295,7 +278,7 @@ test('dictionary card restores stable tab semantics after opening', async ({page
   await expect(structure).toHaveAttribute('aria-selected','true');
 });
 
-test('learning-card Stroke Order is permanently open and has no accordion trigger', async ({page})=>{
+test('Dictionary Writing tab retains interactive stroke-order playback',async({page})=>{
   const svg = `
 <svg xmlns="http://www.w3.org/2000/svg">
 <g id="kvg:StrokePaths_05b66">
@@ -304,33 +287,41 @@ test('learning-card Stroke Order is permanently open and has no accordion trigge
   <path id="kvg:05b66-s3" d="M50,10 L70,30"/>
 </g>
 </svg>`;
-  await page.route("https://raw.githubusercontent.com/KanjiVG/kanjivg/422b5538595676da918c288a4230cb5e22a1ee7e/kanji/**.svg", async route => {
-    await route.fulfill({status:200,contentType:"image/svg+xml",body:svg});
-  });
-  await clean(page);
+  await page.route("https://raw.githubusercontent.com/KanjiVG/kanjivg/422b5538595676da918c288a4230cb5e22a1ee7e/kanji/**.svg", async route => route.fulfill({status:200,contentType:"image/svg+xml",body:svg}));
   await page.addInitScript(()=>localStorage.setItem("kanji5-ui-language","en"));
-  await page.reload();
-  await enterLearning(page);
-  const card=page.locator("#root .learning-card");
-  await expect(card).toBeVisible({timeout:20000});
-  await card.getByRole("button",{name:"Reveal meaning & readings"}).click();
-  await expect(card).toHaveClass(/is-revealed/,{timeout:10000});
-  const pager=card.locator(".learning-back-page-nav");
-  const nextPage=pager.locator(".learning-back-page-shortcut").last();
-  for(let i=0;i<3;i++){
-    await expect(nextPage).toBeEnabled();
-    await nextPage.dispatchEvent("click");
-    await page.waitForTimeout(520);
-  }
-
-  const panel=card.locator(".learning-back-page.active .stroke-order-panel");
+  await clean(page);
+  await page.locator(".experience-nav .experience-tab").nth(2).click();
+  await expect(page.locator(".dictionary-page")).toBeVisible({timeout:10000});
+  await page.locator(".dictionary-page-search input").fill("学");
+  const tile=page.locator(".kanji-catalog-tile").filter({hasText:"学"});
+  await expect(tile).toHaveCount(1);
+  await tile.click();
+  const dialog=page.locator(".dictionary-card-dialog:visible");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("tab",{name:"Writing",exact:true}).click();
+  const panel=dialog.locator("#dictionary-section-panel-writing .stroke-order-panel");
   await expect(panel).toBeVisible();
-  await expect(panel).toHaveClass(/is-expanded/);
-  await expect(panel).toHaveAttribute("data-stroke-order-open","true");
-  await expect(card.locator(".stroke-order-tool-trigger")).toHaveCount(0);
-  await expect(panel.locator(".stroke-order-toggle")).toHaveCount(0);
-  await expect(panel.locator("#stroke-order-content")).toHaveCount(1);
+  await expect(panel.locator("svg")).toBeVisible({timeout:15000});
+  await expect(panel).toHaveAttribute("data-stroke-order-completed","0");
+  await expect(panel.locator(".stroke-order-active")).toHaveCount(1);
   await expect(panel).toHaveAttribute("aria-labelledby","stroke-order-title");
+  const controls=panel.locator(".stroke-order-controls");
+  await expect(controls).toBeVisible();
+  await expect(controls.locator("button")).toHaveCount(3);
+  const playButton=controls.locator(".button.primary");
+  await expect(playButton).toHaveText("Play");
+  await expect(playButton).toHaveAttribute("aria-pressed","false");
+  await playButton.click();
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","true");
+  await expect(playButton).toHaveText("Pause");
+  await expect.poll(async()=>panel.getAttribute("data-stroke-order-completed"),{timeout:2500}).toBe("1");
+  await playButton.click();
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","false");
+  await expect(panel).toHaveAttribute("data-stroke-order-completed","1");
+  await playButton.click();
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","true");
+  await expect.poll(async()=>panel.getAttribute("data-stroke-order-completed"),{timeout:3500}).toBe("3");
+  await expect(panel).toHaveAttribute("data-stroke-order-playing","false");
 });
 
 test('dictionary search exposes a stable no-results state and selection dialog restores focus',async({page})=>{
@@ -426,7 +417,7 @@ test('English dictionary presentation localizes card controls and uses the share
   await page.addInitScript(()=>localStorage.setItem('kanji5-ui-language','en'));
   await page.reload();
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
-  await page.getByRole('button',{name:'Kanji dictionary'}).click();
+  await page.locator('.experience-nav .experience-tab').nth(2).click();
   await expect(page.locator('.dictionary-page')).toBeVisible({timeout:10000});
   const tile=page.locator('.kanji-catalog-tile').first();
   await expect(tile).toBeVisible({timeout:10000});

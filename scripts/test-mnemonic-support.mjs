@@ -3,6 +3,7 @@ import fs from "node:fs";
 
 const support = fs.readFileSync("frontend/src/app/mnemonic-support.ts", "utf8");
 const app = fs.readFileSync("frontend/src/app/App.tsx", "utf8");
+const dictionaryPage = fs.readFileSync("frontend/src/app/DictionaryPage.tsx", "utf8");
 const breakdown = fs.readFileSync("frontend/src/app/ComponentBreakdown.tsx", "utf8");
 const panel = fs.readFileSync("frontend/src/app/MnemonicSupport.tsx", "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
@@ -171,11 +172,19 @@ assert.doesNotMatch(support, /context\.engineHint/, "Mnemonic policy must not re
 
 assert.match(breakdown, /getComponentLabel/);
 assert.match(breakdown, /component-breakdown-label/);
-assert.match(app, /buildMnemonicSupport\(/);
-assert.match(app, /getMnemonicHintStage/);
-assert.match(app, /<MnemonicSupportPanel/);
-assert.match(app, /hintStage=\{mnemonicHintStage\}/);
-assert.match(app, /<Learning card=\{snapshot\.learning\} snapshot=\{snapshot\}/);
+assert.match(dictionaryPage, /buildMnemonicSupport\(/);
+assert.match(dictionaryPage, /getVocabulary\(item\.character\)/);
+assert.match(dictionaryPage, /<MnemonicSupportPanel/);
+assert.match(dictionaryPage, /hintStage=\{mnemonicHintStage\}/);
+assert.match(dictionaryPage, /hintFocus=\{mnemonicHintFocus\}/);
+assert.match(dictionaryPage, /getMnemonicHintStage\(activeHintContext\)/);
+assert.match(dictionaryPage, /getMnemonicHintFocus\(activeHintContext\)/);
+assert.match(dictionaryPage, /mnemonicHintPlan\.preparedMode/);
+assert.match(dictionaryPage, /hintContext=\{learningReferenceDetails\?\.character === selected\.character \? learningReferenceDetails\.hintContext : undefined\}/);
+assert.match(dictionaryPage, /className="prepared-mnemonic-panel dictionary-mnemonic-panel"/);
+assert.match(dictionaryPage, /dictionary-personal-mnemonic-input/);
+assert.match(dictionaryPage, /saveMnemonic\(item\.character, next\)/);
+assert.match(app, /<Learning card=\{snapshot\.learning\} busy=\{busy\}/);
 
 assert.match(panel, /mnemonic-support-confusable/);
 assert.match(panel, /mnemonic-support-reading/);
@@ -202,19 +211,18 @@ assert.doesNotMatch(mnemonicLibrary, /kanji-components\.json/, "Prepared mnemoni
 assert.match(panel, /hintFocus\?: MnemonicHintFocus/);
 assert.match(support, /wordStartsWithCharacter/);
 
-assert.match(app, /data-mnemonic-source/);
-assert.match(app, /preparedMnemonicCurated/);
+assert.match(dictionaryPage, /data-mnemonic-source=\{prepared\.source\}/);
+assert.match(dictionaryPage, /preparedMnemonicCurated/);
 const mnemonicTypes = fs.readFileSync("frontend/src/app/mnemonic-library.ts", "utf8");
 assert.match(mnemonicTypes, /source: "curated" \| "generated"/);
-assert.match(app, /preparedMnemonicSourceLabel\(preparedMnemonic\.source\)/);
-assert.match(app, /Generated mnemonic/);
-assert.match(app, /یادسپار تولیدشده/);
-assert.doesNotMatch(app, /preparedMnemonic\.source==="curated"\?t\("preparedMnemonicCurated"\):t\("preparedMnemonicScaffold"\)/,
+assert.match(dictionaryPage, /Generated mnemonic/);
+assert.match(dictionaryPage, /یادسپار تولیدشده/);
+assert.doesNotMatch(dictionaryPage, /prepared\.source\s*===\s*"curated"\s*\?[^:]+:\s*t\("preparedMnemonicScaffold"/,
   "Generated fallbacks must not be mislabeled as scaffolds");
-assert.match(app, /preparedMnemonic\.source==="curated"/, "Use-prepared action should remain reserved for curated mnemonics");
-assert.match(app, /makeMnemonicYourOwn/);
-assert.match(app, /setMnemonicEditing\(true\)/);
-assert.match(app, /preparedMode!=="hidden"/);
+assert.match(dictionaryPage, /prepared\.source === "curated"/, "Curated content must remain distinguishable");
+assert.match(dictionaryPage, /Copy curated story/);
+assert.match(dictionaryPage, /dictionary-personal-mnemonic-input/);
+assert.match(dictionaryPage, /saveMnemonic\(item\.character, next\)/);
 
 
 const bigGroupStart = support.indexOf('id: "大犬太"');

@@ -100,6 +100,41 @@ export function buildSessionViewModel(session){
 }
 
 function defaultExerciseModality(mode,stage){if(stage==='introduction')return 'content-exposure';return ({meaning:'free-recall',reading:'free-recall',production:'independent-typed-production',vocabulary:'cued-kanji-completion',context:'cued-sentence-completion'}[mode]||'unknown');}
+function buildReadingProgressionViewModel(value){
+  if(!value||typeof value!=='object')return null;
+  const source=value&&typeof value==='object'?value:{};
+  const textArray=items=>Array.isArray(items)?items.map(item=>text(item,240)).filter(Boolean):[];
+  const finiteCount=value=>Math.max(0,finite(value,0));
+  const tracks=(Array.isArray(source.tracks)?source.tracks:[]).slice(0,12).map(row=>{
+    const item=row&&typeof row==='object'?row:{},mastery=item.mastery&&typeof item.mastery==='object'?item.mastery:{};
+    const examples=(Array.isArray(item.examples)?item.examples:[]).slice(0,8).map(example=>{
+      const e=example&&typeof example==='object'?example:{},provenance=e.provenance&&typeof e.provenance==='object'?e.provenance:{};
+      return Object.freeze({vocabularyContentId:text(e.vocabularyContentId,120),written:text(e.written,120),fullReading:text(e.fullReading,120),targetReading:text(e.targetReading,80),meaning:text(e.meaning,240),relation:text(e.relation,32),reviewStatus:['verified','unreviewed'].includes(e.reviewStatus)?e.reviewStatus:'unreviewed',provenance:Object.freeze({source:text(provenance.source,120),version:text(provenance.version,80),url:text(provenance.url,500)})});
+    }).filter(example=>example.vocabularyContentId&&example.written&&example.fullReading);
+    const masteryState=['unseen','introduced','learning','weak','mastered','unavailable'].includes(String(mastery.state))?String(mastery.state):'unseen';
+    return Object.freeze({
+      id:text(item.id,160),character:text(item.character,8),reading:text(item.reading,80),
+      readingType:['on','kun','special'].includes(String(item.readingType))?String(item.readingType):'special',
+      priorityRank:Math.max(0,Math.floor(finite(item.priorityRank,0))),priorityBasis:text(item.priorityBasis,120),priorityRationale:text(item.priorityRationale,360),
+      eligible:bool(item.eligible),eligibilityReason:text(item.eligibilityReason,80),reviewStatus:item.reviewStatus==='verified'?'verified':'unreviewed',
+      unlocked:bool(item.unlocked),mastered:bool(item.mastered),maintenanceAttention:bool(item.maintenanceAttention),
+      examples:Object.freeze(examples),
+      mastery:Object.freeze({state:masteryState,mastered:bool(mastery.mastered),hasMastered:bool(mastery.hasMastered),attempts:finiteCount(mastery.attempts),correct:finiteCount(mastery.correct),accuracy:mastery.accuracy==null?null:Math.max(0,Math.min(1,finite(mastery.accuracy,0))),vocabularyItems:finiteCount(mastery.vocabularyItems),sessions:finiteCount(mastery.sessions),exposureCount:finiteCount(mastery.exposureCount),recentWrongCount:finiteCount(mastery.recentWrongCount),maintenanceAttention:bool(mastery.maintenanceAttention),confidence:Math.max(0,Math.min(1,finite(mastery.confidence,0)))})
+    });
+  }).filter(track=>track.id&&track.character&&track.reading);
+  const currentTrackId=text(source.currentTrackId,160)||null;
+  const currentTrack=tracks.find(track=>track.id===currentTrackId)||null;
+  return Object.freeze({
+    schemaVersion:Math.max(1,Math.floor(finite(source.schemaVersion,1))),
+    kind:'reading-progression',character:text(source.character,8),available:bool(source.available)&&tracks.some(track=>track.eligible&&track.unlocked),
+    currentTrackId:currentTrack?.id||null,currentTrack,tracks:Object.freeze(tracks),
+    unlockedTrackIds:Object.freeze(textArray(source.unlockedTrackIds).slice(0,12)),
+    newlyUnlockedTrackIds:Object.freeze(textArray(source.newlyUnlockedTrackIds).slice(0,12)),
+    newlyMasteredTrackIds:Object.freeze(textArray(source.newlyMasteredTrackIds).slice(0,12)),
+    completed:bool(source.completed)&&tracks.length>0&&tracks.every(track=>track.eligible&&track.mastered),
+    unavailableCount:finiteCount(source.unavailableCount)
+  });
+}
 
 export function buildExerciseViewModel(input={}){const source=input&&typeof input==='object'?input:{};const mode=MODES.includes(source.mode)?source.mode:null;const definition=mode?legacyEducationDefinition(mode):{domain:'kanji',skill:'integrated',exercise:'exercise'};const stimulus=source.stimulus&&typeof source.stimulus==='object'?source.stimulus:{};const choices=Array.isArray(source.choices)?source.choices.map(value=>text(value,16)).filter(Boolean).slice(0,4):[];const contentStage=['introduction','guided','retrieval'].includes(String(source.contentStage||''))?String(source.contentStage):'retrieval';const modality=text(source.modality,60)||defaultExerciseModality(mode,contentStage);return Object.freeze({contractVersion:V2_BOUNDARY_VERSION,kind:'exercise',domain:text(source.domain,40)||definition.domain,domainSchemaVersion:DOMAIN_SCHEMA_VERSION,skill:text(source.skill,80)||definition.skill,exercise:text(source.exercise,80)||definition.exercise,mode,prompt:text(source.prompt),character:text(source.character,16),stimulus:Object.freeze({kind:text(stimulus.kind,40),primary:text(stimulus.primary,2400),secondary:text(stimulus.secondary,1200),translation:text(stimulus.translation,1200),inputPlaceholder:text(stimulus.inputPlaceholder,160)}),choices,answerHint:text(source.answerHint,2400),contentId:text(source.contentId,120),contentVersion:text(source.contentVersion,80),provenance:text(source.provenance,120),contentStage,contentState:text(source.contentState,60),modality})}
 
@@ -138,7 +173,7 @@ export function buildLearningCardViewModel(input={}){
         Easy:previewDue(source.ratingPreviews.Easy)
       })
     : null;
-  return Object.freeze({contractVersion:V2_BOUNDARY_VERSION,kind:'learning-card',domain:'kanji',domainSchemaVersion:DOMAIN_SCHEMA_VERSION,contentId:text(source.contentId,240)||(character?'kanji:'+character:''),active:source.active===true,character,isNew:source.isNew===true,revealed:source.revealed===true,meanings,on,kun,sourceMeanings:learnerContent.sourceMeanings,learnerMeanings:learnerContent.meanings,learnerMeaningRecords:learnerContent.meaningRecords,learnerReadings:learnerContent.readings,examples,ratingPreviews,hint:text(source.hint,240),revealLabel:text(source.revealLabel,120)||'نمایش اطلاعات کانجی'})
+  return Object.freeze({contractVersion:V2_BOUNDARY_VERSION,kind:'learning-card',domain:'kanji',domainSchemaVersion:DOMAIN_SCHEMA_VERSION,contentId:text(source.contentId,240)||(character?'kanji:'+character:''),active:source.active===true,character,isNew:source.isNew===true,revealed:source.revealed===true,meanings,on,kun,sourceMeanings:learnerContent.sourceMeanings,learnerMeanings:learnerContent.meanings,learnerMeaningRecords:learnerContent.meaningRecords,learnerReadings:learnerContent.readings,readingProgression:buildReadingProgressionViewModel(source.readingProgression),examples,ratingPreviews,hint:text(source.hint,240),revealLabel:text(source.revealLabel,120)||'نمایش اطلاعات کانجی'})
 }
 
 export function buildFeedbackViewModel(input={}){

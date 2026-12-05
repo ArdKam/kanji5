@@ -233,7 +233,7 @@ test('capture a reviewable visual audit across core product surfaces and breakpo
     const learningCard = page.locator('#root .learning-card');
     await learningCard.locator('.learning-card-front .button.primary.wide').click();
     await expect(learningCard).toHaveClass(/is-revealed/);
-    await expect(learningCard.locator('.learning-back-kanji')).toBeVisible();
+    await expect(learningCard.locator('.learning-answer-character')).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
     await capture('05-learning-back-desktop');
 
@@ -389,7 +389,7 @@ test('capture a reviewable visual audit across core product surfaces and breakpo
     await captureScrolled('19-learning-persian-mobile', { scope: 'page', ratio: 1 });
     await page.locator('#root .learning-card .learning-card-front .button.primary.wide').click();
     await expect(page.locator('#root .learning-card')).toHaveClass(/is-revealed/);
-    await expect(page.locator('#root .learning-card .learning-back-kanji')).toBeVisible();
+    await expect(page.locator('#root .learning-card .learning-answer-character')).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
     await capture('19-learning-persian-back-mobile');
 
