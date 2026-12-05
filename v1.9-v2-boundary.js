@@ -6,6 +6,32 @@ if(!state)throw new Error('KANJI5_STATE_REQUIRED');
 function captureFailure(type,error,extra={}){window.__KANJI5_OBSERVABILITY__?.capture?.(type,error,{dataAffected:'unknown',...extra})}
 function reportDynamicImportFailure(module,category,error){captureFailure('dynamic-import-failure',error,{module});if(category!=='dynamic-import-failure')captureFailure(category,error,{module});}
 let corePromise=null;const load=()=>corePromise||(corePromise=import('./v1.9-v2-contract-core.js').catch(error=>{reportDynamicImportFailure('./v1.9-v2-contract-core.js','dynamic-import-failure',error);throw error;}));
+let readingTrackCorePromise=null,readingCurriculumPromise=null,readingContentEvidencePromise=null;
+async function readingProgressionFor(character){
+  const key=String(character||'').trim();
+  if(!key)return null;
+  try{
+    readingTrackCorePromise=readingTrackCorePromise||import('./v1.9-reading-track-core.js');
+    readingCurriculumPromise=readingCurriculumPromise||import('./v1.9-reading-track-curriculum.js');
+    readingContentEvidencePromise=readingContentEvidencePromise||import('./v1.9-content-evidence.js');
+    const [trackCore,curriculum,evidence]=await Promise.all([readingTrackCorePromise,readingCurriculumPromise,readingContentEvidencePromise]);
+    if(typeof state.readComponents!=='function'||typeof state.writeComponents!=='function')return null;
+    const store=evidence.createContentEvidenceStore({readComponents:state.readComponents,writeComponents:state.writeComponents});
+    const rows=store.list('reading',{character:key});
+    let progression=trackCore.projectReadingProgression(curriculum.READING_TRACK_CURRICULUM,rows,{character:key});
+    const persisted=trackCore.persistReadingProgressionTransitions(store,progression);
+    if(persisted.persisted)progression=trackCore.projectReadingProgression(curriculum.READING_TRACK_CURRICULUM,store.list('reading',{character:key}),{character:key});
+    return progression;
+  }catch(error){
+    captureFailure('reading-track-projection-failed',error,{character:key});
+    return null;
+  }
+}
+async function buildLearningCard(source,core){
+  const value=source&&typeof source==='object'?source:{};
+  const readingProgression=await readingProgressionFor(value.character);
+  return core.buildLearningCardViewModel({...value,readingProgression});
+}
 let learning=null,exercise=null,feedback=null,adaptiveReason=null,learningRefreshRevision=0;
 let educationRuntimePromise=null;
 let networkPromise=null;
@@ -319,7 +345,7 @@ async function startupSnapshot(){
       });
     }
     const bridge=window.__KANJI5_V19_REVIEW_BRIDGE__;
-    if(bridge?.snapshot)learning=core.buildLearningCardViewModel(await bridge.snapshot());
+    if(bridge?.snapshot)learning=await buildLearningCard(await bridge.snapshot(),core);
     const session=activeSession()||completedSession();
     const runtime=startupPresentationData();
     return attachStudyTopicContext(core.buildBoundarySnapshot({session,learning,exercise,feedback,learner:learner(),recentOutcomes:[],adaptiveReason,...runtime}));
@@ -404,7 +430,7 @@ async function refreshLearning(){
   const source=await bridge.snapshot();
   if(revision!==learningRefreshRevision)return learning;
   const sameRevealedCard=Boolean(source?.revealed&&learning?.revealed&&source?.contentId===learning?.contentId);
-  learning=core.buildLearningCardViewModel({...source,ratingPreviews:sameRevealedCard?learning.ratingPreviews:null});
+  learning=await buildLearningCard({...source,ratingPreviews:sameRevealedCard?learning.ratingPreviews:null},core);
   await publish();
   if(source?.revealed&&typeof bridge.previewLearningRatings==="function"){
     try{
@@ -412,7 +438,7 @@ async function refreshLearning(){
       if(revision!==learningRefreshRevision)return learning;
       const latest=await bridge.snapshot();
       if(latest?.revealed&&latest?.contentId===source?.contentId){
-        learning=core.buildLearningCardViewModel({...latest,ratingPreviews});
+        learning=await buildLearningCard({...latest,ratingPreviews},core);
         await publish();
       }
     }catch(error){captureFailure('learning-rating-preview-failed',error,{contentId:source?.contentId});}
@@ -577,6 +603,7 @@ window.__KANJI5_V19_V2_LAST_SNAPSHOT__=null;
 document.dispatchEvent(new CustomEvent('kanji5:v1.9-v2-boundary-ready'));
 if(window.__KANJI5_V19_REVIEW_BRIDGE__)void publishStartupSnapshot();else document.addEventListener('kanji5:v1.9-review-ready',()=>{void publishStartupSnapshot()},{once:true});
 document.addEventListener('kanji5:v1.9-learning-changed',()=>{void refreshLearning()});
+document.addEventListener('kanji5:v1.9-reading-progression-changed',()=>{void refreshLearning()});
 document.addEventListener('kanji5:v1.6-education-result',e=>{void setFeedback(e?.detail||{})});
 document.addEventListener('kanji5:v1.9-feedback',e=>{void setFeedback(e?.detail||{})});
 document.addEventListener('kanji5:v1.9-review-revealed',()=>{void refreshLearning()});
