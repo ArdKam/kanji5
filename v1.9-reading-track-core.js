@@ -69,20 +69,28 @@ function normalizeFrequencyEvidence(raw, examples) {
     const vocabularyContentId = text(item.vocabularyContentId, 120);
     const count = Number(item.count);
     const rank = Number(item.rank);
-    if (!vocabularyContentId.startsWith("vocabulary:") || !Number.isFinite(count) || count <= 0) return null;
-    return Object.freeze({ vocabularyContentId, count, rank: Number.isInteger(rank) && rank > 0 ? rank : null });
+    const validMeasure = measure === "corpus-token-count"
+      ? Number.isFinite(count) && count > 0
+      : measure === "inverse-frequency-rank"
+        ? Number.isInteger(rank) && rank > 0
+        : false;
+    if (!vocabularyContentId.startsWith("vocabulary:") || !validMeasure) return null;
+    return Object.freeze({ vocabularyContentId, count: Number.isFinite(count) && count > 0 ? count : null, rank: Number.isInteger(rank) && rank > 0 ? rank : null });
   }).filter(Boolean);
   const byId = new Map(words.map(row => [row.vocabularyContentId, row]));
   const exampleIds = examples.map(example => example.vocabularyContentId);
   const complete = Boolean(
     dataset && version && license && validSourceUrl(url) &&
-    measure === "corpus-token-count" &&
+    ["corpus-token-count","inverse-frequency-rank"].includes(measure) &&
     exampleIds.length >= READING_TRACK_POLICY.minimumVerifiedExamples &&
     exampleIds.every(id => byId.has(id)) &&
     new Set(exampleIds).size === exampleIds.length
   );
   const frequencyScore = complete
-    ? exampleIds.reduce((sum, id) => sum + (byId.get(id)?.count || 0), 0)
+    ? exampleIds.reduce((sum, id) => {
+        const row = byId.get(id);
+        return sum + (measure === "corpus-token-count" ? Number(row?.count || 0) : 1 / Number(row?.rank || 1));
+      }, 0)
     : 0;
   return Object.freeze({
     dataset,
