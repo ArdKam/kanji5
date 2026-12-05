@@ -68,20 +68,28 @@ function normalizeFrequencyEvidence(raw, examples) {
     const item = safeObject(row);
     const vocabularyContentId = text(item.vocabularyContentId, 120);
     const count = Number(item.count);
+    const perMillion = Number(item.perMillion);
     const rank = Number(item.rank);
     const validMeasure = measure === "corpus-token-count"
       ? Number.isFinite(count) && count > 0
-      : measure === "inverse-frequency-rank"
-        ? Number.isInteger(rank) && rank > 0
-        : false;
+      : measure === "per-million-rate"
+        ? Number.isFinite(perMillion) && perMillion > 0
+        : measure === "inverse-frequency-rank"
+          ? Number.isInteger(rank) && rank > 0
+          : false;
     if (!vocabularyContentId.startsWith("vocabulary:") || !validMeasure) return null;
-    return Object.freeze({ vocabularyContentId, count: Number.isFinite(count) && count > 0 ? count : null, rank: Number.isInteger(rank) && rank > 0 ? rank : null });
+    return Object.freeze({
+      vocabularyContentId,
+      count: Number.isFinite(count) && count > 0 ? count : null,
+      perMillion: Number.isFinite(perMillion) && perMillion > 0 ? perMillion : null,
+      rank: Number.isInteger(rank) && rank > 0 ? rank : null
+    });
   }).filter(Boolean);
   const byId = new Map(words.map(row => [row.vocabularyContentId, row]));
   const exampleIds = examples.map(example => example.vocabularyContentId);
   const complete = Boolean(
     dataset && version && license && validSourceUrl(url) &&
-    ["corpus-token-count","inverse-frequency-rank"].includes(measure) &&
+    ["corpus-token-count","per-million-rate","inverse-frequency-rank"].includes(measure) &&
     exampleIds.length >= READING_TRACK_POLICY.minimumVerifiedExamples &&
     exampleIds.every(id => byId.has(id)) &&
     new Set(exampleIds).size === exampleIds.length
@@ -89,7 +97,7 @@ function normalizeFrequencyEvidence(raw, examples) {
   const frequencyScore = complete
     ? exampleIds.reduce((sum, id) => {
         const row = byId.get(id);
-        return sum + (measure === "corpus-token-count" ? Number(row?.count || 0) : 1 / Number(row?.rank || 1));
+        return sum + (measure === "corpus-token-count" ? Number(row?.count || 0) : measure === "per-million-rate" ? Number(row?.perMillion || 0) : 1 / Number(row?.rank || 1));
       }, 0)
     : 0;
   return Object.freeze({
