@@ -9,12 +9,14 @@ if(!state||!CORE)return;
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const safe=v=>String(v??'').replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
 const DEFAULTS=state.EDUCATION_DEFAULTS||{production:true,vocabulary:true,context:true};
-let edu={item:null,mode:null,word:null,sentence:null,answered:false,taskId:null,contentId:null,startedAt:null,revealed:false};
+let edu={item:null,mode:null,word:null,sentence:null,readingTrack:null,readingExample:null,answered:false,taskId:null,contentId:null,startedAt:null,revealed:false};
 let networkPromise=null;
 const network=()=>networkPromise||(networkPromise=import('./v1.5-network.js'));
 const sessionFeedback=import('./v1.6-session-feedback.js');
 const outcomeCore=import('./v1.9-outcome-core.js');
 const contentEvidencePromise=import('./v1.9-content-evidence.js');
+const readingTrackCorePromise=import('./v1.9-reading-track-core.js');
+const readingCurriculumPromise=import('./v1.9-reading-track-curriculum.js');
 const learnerContentPromise=import('./v1.9-learner-content-core.js');
 async function sessionApi(){try{await sessionFeedback}catch(_){}return window.__KANJI5_V16_SESSION_AUTH__||window.__KANJI5_V16_SESSION_API__}
 async function normalizeOutcome(mode,result,meta={}){const api=await outcomeCore;return api.normalizeOutcome(mode,result,meta)}
@@ -24,9 +26,67 @@ function seenItems(){const ids=new Set(Object.keys(state.readAppState().cards||{
 function knowledge(){return state.readKnowledge()}
 function stageLabel(stage){return({new:'جدید',exposed:'آشنا شده',learning:'در حال یادگیری',reinforcing:'در حال تثبیت',mastered:'مسلط'})[stage]||stage}
 function chooseChoices(target){const history=knowledge()[target.character]?.distractors||{};return[target,...CORE.chooseDistractors(target,deck(),history,3)].sort((a,b)=>String(a?.character||'').localeCompare(String(b?.character||'')))}
-function answerText(){if(edu.mode==='meaning')return safe((edu.item.meaning||[]).join(' · ')||'—');if(edu.mode==='reading')return safe([...(edu.item.on||[]),...(edu.item.kun||[])].join(' · ')||'—');if(edu.mode==='production')return safe(edu.item.character);if(edu.mode==='vocabulary'&&edu.word)return`${safe(edu.word.word)} · ${safe(edu.word.reading)}`;if(edu.mode==='context'&&edu.sentence)return safe(edu.item.character);return safe(edu.item.character)}
-function exercisePrompt(){return ({meaning:'معنی این کانجی را به انگلیسی بنویس.',reading:'یک خوانش رایج این کانجی را بنویس؛ Hiragana یا Romaji.',production:'با دیدن این معنی، کانجی را خودت تولید کن.',vocabulary:'واژهٔ کامل را به ژاپنی بنویس.',context:'کانجیِ حذف‌شده را در جمله وارد کن.'})[edu.mode]||'تمرین آموزشی'}
-async function publishV2Exercise(){if(!isV2()||!edu.item||!edu.mode)return;const boundary=window.__KANJI5_V19_V2_BOUNDARY__;if(!boundary)return;const learnerApi=await learnerContentPromise;const learnerContent=learnerApi.buildLearnerContent({character:edu.item.character,meanings:edu.item.meaning,on:edu.item.on,kun:edu.item.kun});const primaryMeanings=learnerContent.meanings.primary.length?learnerContent.meanings.primary:(edu.item.meaning||[]);let contentId=edu.item.id||edu.item.character,provenance='local',stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'Type your answer'},answerHint=answerText(),choices=[],prompt=exercisePrompt(),modality=edu.mode==='meaning'||edu.mode==='reading'?'free-recall':'unknown';if(edu.mode==='meaning'){stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. school'}}else if(edu.mode==='reading'){stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. gaku or がく'}}else if(edu.mode==='production'){stimulus={kind:'meaning',primary:primaryMeanings.join(' · ')||'—',inputPlaceholder:'پاسخ را وارد کنید'};choices=chooseChoices(edu.item).map(item=>item.character);modality='independent-typed-production'}else if(edu.mode==='vocabulary'&&edu.word){contentId=edu.contentId||edu.word.contentId||`${edu.item.character}:${edu.word.word}`;provenance='kanjiapi';if(edu.contentStage==='introduction'){stimulus={kind:'vocabulary-intro',primary:edu.word.word,secondary:edu.word.reading||'',translation:edu.word.meaning||''};prompt='review-new-content';modality='content-exposure'}else{stimulus={kind:'masked-vocabulary',primary:edu.word.word.replaceAll(edu.item.character,'＿'),secondary:edu.word.reading||'',translation:edu.word.meaning||'',inputPlaceholder:'Select the missing Kanji'};choices=chooseChoices(edu.item).map(item=>item.character);prompt='کدام کانجی جای خالی را کامل می‌کند؟';modality='cued-kanji-completion'}answerHint=`${edu.word.word} · ${edu.word.reading||''}`}else if(edu.mode==='context'&&edu.sentence){contentId=edu.contentId||edu.sentence.contentId||`${edu.item.character}:${edu.sentence.text}`;provenance='tatoeba';if(edu.contentStage==='introduction'){stimulus={kind:'context-intro',primary:edu.sentence.text,translation:edu.sentence.english||''};prompt='review-new-content';modality='content-exposure'}else{stimulus={kind:'masked-context',primary:edu.sentence.text.replaceAll(edu.item.character,'＿'),translation:edu.sentence.english||'',inputPlaceholder:'Select the missing Kanji'};choices=chooseChoices(edu.item).map(item=>item.character);prompt='کدام کانجی جمله را کامل می‌کند؟';modality='cued-sentence-completion'}answerHint=edu.item.character}edu.contentId=contentId;edu.taskId=`${edu.item.character}:${edu.mode}:${contentId}`;await boundary.setExercise({mode:edu.mode,prompt,character:edu.item.character,stimulus,choices,answerHint,contentId,contentVersion:'1',provenance,contentStage:edu.contentStage||'retrieval',contentState:edu.contentState||'',modality})}function uiNode(tag,className='',textValue=null){
+function answerText(){if(edu.mode==='meaning')return safe((edu.item.meaning||[]).join(' · ')||'—');if(edu.mode==='reading'&&edu.readingTrack&&edu.readingExample)return safe(edu.readingExample.fullReading);if(edu.mode==='reading')return safe([...(edu.item.on||[]),...(edu.item.kun||[])].join(' · ')||'—');if(edu.mode==='production')return safe(edu.item.character);if(edu.mode==='vocabulary'&&edu.word)return`${safe(edu.word.word)} · ${safe(edu.word.reading)}`;if(edu.mode==='context'&&edu.sentence)return safe(edu.item.character);return safe(edu.item.character)}
+function exercisePrompt(){return ({meaning:'معنی این کانجی را به انگلیسی بنویس.',reading:edu.readingTrack?'خوانش کامل این واژه را به هیراگانا یا روماجی بنویس.':'یک خوانش رایج این کانجی را بنویس؛ Hiragana یا Romaji.',production:'با دیدن این معنی، کانجی را خودت تولید کن.',vocabulary:'واژهٔ کامل را به ژاپنی بنویس.',context:'کانجیِ حذف‌شده را در جمله وارد کن.'})[edu.mode]||'تمرین آموزشی'}
+async function publishV2Exercise(){
+ if(!isV2()||!edu.item||!edu.mode)return;
+ const boundary=window.__KANJI5_V19_V2_BOUNDARY__;
+ if(!boundary)return;
+ const learnerApi=await learnerContentPromise;
+ const learnerContent=learnerApi.buildLearnerContent({character:edu.item.character,meanings:edu.item.meaning,on:edu.item.on,kun:edu.item.kun});
+ const primaryMeanings=learnerContent.meanings.primary.length?learnerContent.meanings.primary:(edu.item.meaning||[]);
+ let contentId=edu.contentId||edu.item.id||edu.item.character,provenance='local';
+ let stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'Type your answer'};
+ let answerHint=answerText(),choices=[],prompt=exercisePrompt();
+ let modality=edu.mode==='meaning'||edu.mode==='reading'?'free-recall':'unknown';
+ if(edu.mode==='meaning'){
+   stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. school'};
+ }else if(edu.mode==='reading'&&edu.readingTrack&&edu.readingExample){
+   contentId=edu.contentId;
+   provenance=edu.readingExample.provenance?.source||'reading-curriculum';
+   stimulus={kind:'reading-track-word',primary:edu.readingExample.written,secondary:'',translation:edu.readingExample.meaning,inputPlaceholder:'e.g. taberu or たべる'};
+   prompt='reading-track-word';
+   answerHint=edu.readingExample.fullReading;
+   modality='free-recall';
+ }else if(edu.mode==='reading'){
+   stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. gaku or がく'};
+ }else if(edu.mode==='production'){
+   stimulus={kind:'meaning',primary:primaryMeanings.join(' · ')||'—',inputPlaceholder:'پاسخ را وارد کنید'};
+   choices=chooseChoices(edu.item).map(item=>item.character);
+   modality='independent-typed-production';
+ }else if(edu.mode==='vocabulary'&&edu.word){
+   contentId=edu.contentId||edu.word.contentId||`${edu.item.character}:${edu.word.word}`;
+   provenance='kanjiapi';
+   if(edu.contentStage==='introduction'){
+     stimulus={kind:'vocabulary-intro',primary:edu.word.word,secondary:edu.word.reading||'',translation:edu.word.meaning||''};
+     prompt='review-new-content';
+     modality='content-exposure';
+   }else{
+     stimulus={kind:'masked-vocabulary',primary:edu.word.word.replaceAll(edu.item.character,'＿'),secondary:edu.word.reading||'',translation:edu.word.meaning||'',inputPlaceholder:'Select the missing Kanji'};
+     choices=chooseChoices(edu.item).map(item=>item.character);
+     prompt='کدام کانجی جای خالی را کامل می‌کند؟';
+     modality='cued-kanji-completion';
+   }
+   answerHint=`${edu.word.word} · ${edu.word.reading||''}`;
+ }else if(edu.mode==='context'&&edu.sentence){
+   contentId=edu.contentId||edu.sentence.contentId||`${edu.item.character}:${edu.sentence.text}`;
+   provenance='tatoeba';
+   if(edu.contentStage==='introduction'){
+     stimulus={kind:'context-intro',primary:edu.sentence.text,translation:edu.sentence.english||''};
+     prompt='review-new-content';
+     modality='content-exposure';
+   }else{
+     stimulus={kind:'masked-context',primary:edu.sentence.text.replaceAll(edu.item.character,'＿'),translation:edu.sentence.english||'',inputPlaceholder:'Select the missing Kanji'};
+     choices=chooseChoices(edu.item).map(item=>item.character);
+     prompt='کدام کانجی جمله را کامل می‌کند؟';
+     modality='cued-sentence-completion';
+   }
+   answerHint=edu.item.character;
+ }
+ edu.contentId=contentId;
+ edu.taskId=`${edu.item.character}:${edu.mode}:${contentId}`;
+ await boundary.setExercise({mode:edu.mode,prompt,character:edu.item.character,stimulus,choices,answerHint,contentId,contentVersion:'1',provenance,contentStage:edu.contentStage||'retrieval',contentState:edu.contentState||'',modality});
+}
   const el=document.createElement(tag);
   if(className)el.className=className;
   if(textValue!==null)el.textContent=String(textValue);
@@ -140,12 +200,51 @@ function recoveryTargetUnavailable(target,reason){
  let mode=recoveryTarget?.mode||plannedMode||CORE.chooseBestExercise(item,stats,modes,{now:Date.now()});
  const freshItem=!modes.some(candidate=>Number(stats?.[candidate]?.attempts)||0);
  if(!recoveryTarget&&freshItem&&mode!=='meaning'&&mode!=='reading')mode=adaptiveApi?.nextMode?.(['meaning','reading'])||CORE.chooseBestExercise(item,stats,['meaning','reading'],{now:Date.now()});
- let word=null,sentence=null,networkSatisfied=true,contentId=recoveryTarget?String(recoveryTarget.contentId||''):item.id||item.character,contentStage='retrieval',contentState='',contentProvenance='local';
+ let word=null,sentence=null,readingTrack=null,readingExample=null,networkSatisfied=true,contentId=recoveryTarget?String(recoveryTarget.contentId||''):item.id||item.character,contentStage='retrieval',contentState='',contentProvenance='local';
  if(recoveryTarget&&!contentId)return recoveryTargetUnavailable(recoveryTarget,'content-id-missing');
  const contentModule=await contentEvidencePromise;
  const contentStore=contentModule.createContentEvidenceStore({readComponents:state.readComponents,writeComponents:state.writeComponents});
  try{
-   if(mode==='vocabulary'){
+   if(mode==='reading'){
+     const [readingCore,curriculumModule]=await Promise.all([readingTrackCorePromise,readingCurriculumPromise]);
+     const normalizedCurriculum=readingCore.normalizeReadingCurriculum(curriculumModule.READING_TRACK_CURRICULUM);
+     const characterTracks=normalizedCurriculum.tracks.filter(track=>track.character===item.character);
+     if(characterTracks.length){
+       let readingRecords=contentStore.list('reading',{character:item.character});
+       let progression=readingCore.projectReadingProgression(characterTracks,readingRecords,{character:item.character});
+       const transitionResult=readingCore.persistReadingProgressionTransitions(contentStore,progression);
+       if(transitionResult.persisted){
+         readingRecords=contentStore.list('reading',{character:item.character});
+         progression=readingCore.projectReadingProgression(characterTracks,readingRecords,{character:item.character});
+       }
+       if(recoveryTarget){
+         const matchedTrack=characterTracks.find(track=>track.eligible&&track.examples.some(example=>readingCore.makeReadingExampleEvidenceId(track.id,example.vocabularyContentId)===contentId));
+         if(matchedTrack){
+           readingTrack=matchedTrack;
+           readingExample=matchedTrack.examples.find(example=>readingCore.makeReadingExampleEvidenceId(matchedTrack.id,example.vocabularyContentId)===contentId)||null;
+           if(!readingExample)return recoveryTargetUnavailable(recoveryTarget,'reading-word-target-unavailable');
+         }else if(contentId.startsWith('reading-word:')){
+           return recoveryTargetUnavailable(recoveryTarget,'reading-track-target-unavailable');
+         }
+       }else{
+         readingTrack=progression.currentTrack||
+           progression.tracks.find(track=>track.eligible&&track.unlocked&&track.maintenanceAttention)||
+           (progression.completed?progression.tracks.filter(track=>track.eligible&&track.unlocked).at(-1):null);
+         if(readingTrack)readingExample=readingCore.selectReadingTrackExample(contentStore,readingTrack);
+         if(readingTrack&&!readingExample){
+           readingTrack=null;
+           networkSatisfied=false;
+         }
+       }
+       if(readingTrack&&readingExample){
+         contentId=readingCore.makeReadingExampleEvidenceId(readingTrack.id,readingExample.vocabularyContentId);
+         const exposure=readingCore.recordReadingTrackExposure(contentStore,readingTrack,readingExample);
+         contentProvenance=readingExample.provenance?.source||'reading-curriculum';
+         contentStage='retrieval';
+         contentState=exposure?.state||contentStore.readiness('reading',contentId)||'introduced';
+       }
+     }
+   }else if(mode==='vocabulary'){
      const api=await network(),words=await api.fetchWords(item.character),idOf=x=>String(x?.contentId||String(item.character)+':'+String(x?.word||''));
      word=recoveryTarget?words.find(x=>idOf(x)===contentId)||null:null;
      if(recoveryTarget&&!word)return recoveryTargetUnavailable(recoveryTarget,'vocabulary-target-unavailable');
@@ -169,7 +268,7 @@ function recoveryTargetUnavailable(target,reason){
  delete window.__KANJI5_V19_RECOVERY_TARGET__;
  const taskId=String(item.character)+':'+String(mode)+':'+String(contentId);
  if(recoveryTarget&&recoveryTarget.taskId&&recoveryTarget.taskId!==taskId)return recoveryTargetUnavailable(recoveryTarget,'task-identity-mismatch');
- edu={item,mode,word,sentence,answered:false,taskId,contentId,startedAt:new Date().toISOString(),revealed:false,contentStage,contentState};
+ edu={item,mode,word,sentence,readingTrack,readingExample,answered:false,taskId,contentId,startedAt:new Date().toISOString(),revealed:false,contentStage,contentState};
  if(v2)await publishV2Exercise();else render();
  return {started:true,character:item.character,mode,contentStage,contentState};
 }function persistOutcome(next,character,outcome){const entry=next?.[character];if(!entry)return next;entry.educationEvidence=entry.educationEvidence&&typeof entry.educationEvidence==='object'?entry.educationEvidence:{};entry.educationEvidence.lastMode=outcome.mode;entry.educationEvidence.lastCorrect=outcome.correct;entry.educationEvidence.lastOutcome=outcome.outcome;entry.educationEvidence.lastQuality=outcome.quality;entry.educationEvidence.lastScore=outcome.score;entry.educationEvidence.outcomeSchemaVersion=outcome.schemaVersion;entry.educationEvidence.graderVersion=outcome.graderVersion;entry.educationEvidence.updatedAt=new Date().toISOString();return next}
@@ -190,6 +289,36 @@ async function recordOutcome(correct,wrong='',outcome=null,submitMeta={}){
   persistOutcome(next,edu.item.character,enriched);state.writeKnowledge(next);
   if(edu.mode==='vocabulary'||edu.mode==='context'){
    try{const contentModule=await contentEvidencePromise,contentStore=contentModule.createContentEvidenceStore({readComponents:state.readComponents,writeComponents:state.writeComponents});contentStore.recordOutcome({mode:edu.mode,contentId:edu.contentId,character:edu.item.character,provenance:edu.mode==='vocabulary'?'kanjiapi':'tatoeba',outcome:enriched.outcome,selectedAnswer:enriched.evidence?.selectedAnswer,independent,recovery:isRecoveryAttempt,attemptType})}catch(_){}
+  }else if(edu.mode==='reading'&&edu.readingTrack&&edu.readingExample){
+   try{
+    const [readingCore,curriculumModule,contentModule]=await Promise.all([readingTrackCorePromise,readingCurriculumPromise,contentEvidencePromise]);
+    const contentStore=contentModule.createContentEvidenceStore({readComponents:state.readComponents,writeComponents:state.writeComponents});
+    const sessionId=String(window.__KANJI5_V16_SESSION_API__?.getSession?.()?.sessionId||'');
+    readingCore.recordReadingTrackOutcome(contentStore,edu.readingTrack,edu.readingExample,{
+      outcome:enriched.outcome,
+      selectedAnswer:enriched.evidence?.selectedAnswer||selectedAnswer,
+      independent,
+      recovery:isRecoveryAttempt,
+      hintUsed,
+      revealed:Boolean(edu.revealed),
+      attemptType,
+      sessionId
+    });
+    let progression=readingCore.projectReadingProgression(
+      curriculumModule.READING_TRACK_CURRICULUM,
+      contentStore.list('reading',{character:edu.item.character}),
+      {character:edu.item.character}
+    );
+    const transitions=readingCore.persistReadingProgressionTransitions(contentStore,progression);
+    if(transitions.persisted){
+      progression=readingCore.projectReadingProgression(
+        curriculumModule.READING_TRACK_CURRICULUM,
+        contentStore.list('reading',{character:edu.item.character}),
+        {character:edu.item.character}
+      );
+    }
+    document.dispatchEvent(new CustomEvent('kanji5:v1.9-reading-progression-changed',{detail:{character:edu.item.character,progression}}));
+   }catch(error){console.error('Reading-track evidence could not be recorded.',error)}
   }
   const eventDetail={mode:enriched.mode,domain:enriched.domain,skill:enriched.skill,exercise:enriched.exercise,correct:enriched.correct,outcome:enriched.outcome,quality:enriched.quality,score:enriched.score,schemaVersion:enriched.schemaVersion,graderVersion:enriched.graderVersion,character:edu.item.character,taskId:edu.taskId,contentId:edu.contentId,recovery:isRecoveryAttempt,retryOf:isRecoveryAttempt?edu.taskId:null,recoveryAttempt:isRecoveryAttempt?Number(recoveryState.retryCount||1):0,attemptType,modality,independent,sessionEligible:independent,revealed:Boolean(edu.revealed),hintUsed,repeatedFailure,responseTimeMs:responseTimeMs??undefined,evidence:enriched.evidence||{}};
   document.dispatchEvent(new CustomEvent('kanji5:v1.6-education-result',{detail:eventDetail}));
@@ -197,7 +326,7 @@ async function recordOutcome(correct,wrong='',outcome=null,submitMeta={}){
  }
  function record(correct,wrong='',submitMeta={}){return recordOutcome(correct,wrong,correct&&typeof correct==='object'?correct:null,submitMeta)}
  async function finish(result,wrong='',submitMeta={}){if(edu.answered)return null;const outcome=await normalizeOutcome(edu.mode,result,{contentId:edu.contentId});if(outcome.outcome==='empty'||outcome.outcome==='invalid')return null;edu.answered=true;const entry=await record(outcome,wrong,submitMeta);renderResult({...outcome,stage:entry.stage});return outcome}
-async function submit(valueOverride=null,submitMeta={}){if(!edu.item||edu.answered)return;let result,wrong='';if(edu.mode==='meaning'){const value=valueOverride??($('#v14EduInput')?.value||'');result=CORE.gradeMeaning(value,edu.item.meaning||[]);if(result.quality==='empty'){$('#v14EduInput')?.focus();return}}else if(edu.mode==='reading'){const value=valueOverride??($('#v14EduInput')?.value||'');if(!CORE.normalize(value)){$('#v14EduInput')?.focus();return}result=CORE.gradeReading(value,[...(edu.item.on||[]),...(edu.item.kun||[])]);}else if(edu.mode==='production'){const value=valueOverride??($('#v14EduProductionInput')?.value||'');return import('./v1.8-production-core.js').then(()=>{const api=globalThis.__KANJI5_V18_PRODUCTION__;result=api.gradeProduction(value,edu.item.character);if(result.quality==='empty'){$('#v14EduProductionInput')?.focus();return}return finish(result,value===edu.item.character?'':value,submitMeta)}).catch(()=>null);return}else if(edu.mode==='vocabulary'){const value=String(valueOverride??($('#v14EduVocabularyInput')?.value||''));const selected=value.trim();const submittedWord=selected.length===1?edu.word?.word?.replaceAll(edu.item.character,selected):selected;wrong=selected.length===1&&selected!==edu.item.character?selected:'';return import('./v1.8-vocabulary-core.js').then(mod=>{result=mod.gradeVocabulary(submittedWord||'',edu.word?.word||'');if(result.quality==='empty')return;return finish(result,wrong,submitMeta)}).catch(()=>null);return}else if(edu.mode==='context'){const value=String(valueOverride??($('#v14EduContextInput')?.value||''));const selected=value.trim();wrong=selected.length===1&&selected!==edu.item.character?selected:'';const answer=selected.length===1?selected:value;return import('./v1.8-context-core.js').then(mod=>{result=mod.gradeContext(answer,edu.item.character);if(result.quality==='empty')return;return finish(result,wrong,submitMeta)}).catch(()=>null);return}return finish(result,wrong,submitMeta)}
+async function submit(valueOverride=null,submitMeta={}){if(!edu.item||edu.answered)return;let result,wrong='';if(edu.mode==='meaning'){const value=valueOverride??($('#v14EduInput')?.value||'');result=CORE.gradeMeaning(value,edu.item.meaning||[]);if(result.quality==='empty'){$('#v14EduInput')?.focus();return}}else if(edu.mode==='reading'){const value=valueOverride??($('#v14EduInput')?.value||'');if(!CORE.normalize(value)){$('#v14EduInput')?.focus();return}const expectedReadings=edu.readingTrack&&edu.readingExample?[edu.readingExample.fullReading]:[...(edu.item.on||[]),...(edu.item.kun||[])];result=CORE.gradeReading(value,expectedReadings);if(!result.correct)wrong=value;}else if(edu.mode==='production'){const value=valueOverride??($('#v14EduProductionInput')?.value||'');return import('./v1.8-production-core.js').then(()=>{const api=globalThis.__KANJI5_V18_PRODUCTION__;result=api.gradeProduction(value,edu.item.character);if(result.quality==='empty'){$('#v14EduProductionInput')?.focus();return}return finish(result,value===edu.item.character?'':value,submitMeta)}).catch(()=>null);return}else if(edu.mode==='vocabulary'){const value=String(valueOverride??($('#v14EduVocabularyInput')?.value||''));const selected=value.trim();const submittedWord=selected.length===1?edu.word?.word?.replaceAll(edu.item.character,selected):selected;wrong=selected.length===1&&selected!==edu.item.character?selected:'';return import('./v1.8-vocabulary-core.js').then(mod=>{result=mod.gradeVocabulary(submittedWord||'',edu.word?.word||'');if(result.quality==='empty')return;return finish(result,wrong,submitMeta)}).catch(()=>null);return}else if(edu.mode==='context'){const value=String(valueOverride??($('#v14EduContextInput')?.value||''));const selected=value.trim();wrong=selected.length===1&&selected!==edu.item.character?selected:'';const answer=selected.length===1?selected:value;return import('./v1.8-context-core.js').then(mod=>{result=mod.gradeContext(answer,edu.item.character);if(result.quality==='empty')return;return finish(result,wrong,submitMeta)}).catch(()=>null);return}return finish(result,wrong,submitMeta)}
 function choose(character){if(!edu.item||edu.answered)return;const correct=character===edu.item.character;void finish({correct,outcome:correct?'correct':'wrong',quality:correct?'exact':'wrong',score:correct?1:0},correct?'':character)}
 function dontKnow(){if(!edu.item||edu.answered)return;return finish({correct:false,outcome:'unknown',quality:'unknown',score:0})}
 function selfReportProduction(knewIt){if(!edu.item||edu.answered||edu.mode!=='production')return null;edu.revealed=true;return finish({correct:Boolean(knewIt),outcome:knewIt?'correct':'unknown',quality:'self_report',score:0,evidence:{selfReport:true,revealed:true}})}
