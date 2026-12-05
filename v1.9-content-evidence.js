@@ -1,4 +1,4 @@
-const MODES = Object.freeze(["vocabulary", "context"]);
+const MODES = Object.freeze(["vocabulary", "context", "reading"]);
 const STATES = Object.freeze(["unseen", "introduced", "retrievable", "stable"]);
 const VERSION = "1.9.0-content-evidence";
 const DEFAULT_LIMIT = 384;
@@ -30,6 +30,9 @@ function normalizeRecord(raw, fallback = {}) {
     character: text(source.character || fallback.character, 16),
     contentKind: text(source.contentKind || fallback.contentKind, 24),
     provenance: text(source.provenance || fallback.provenance, 80),
+    readingTrackId: text(source.readingTrackId || fallback.readingTrackId, 160),
+    vocabularyContentId: text(source.vocabularyContentId || fallback.vocabularyContentId, 240),
+    sessionIds: [...new Set((Array.isArray(source.sessionIds) ? source.sessionIds : []).map(value => text(value, 120)).filter(Boolean))].slice(-16),
     state,
     exposureCount: Math.max(0, Number(source.exposureCount) || 0),
     practiceCount: Math.max(0, Number(source.practiceCount) || 0),
@@ -101,6 +104,8 @@ export function createContentEvidenceStore(adapter = {}, options = {}) {
       character: text(input.character || existing.character, 16),
       contentKind: text(input.contentKind || existing.contentKind, 24),
       provenance: text(input.provenance || existing.provenance, 80),
+      readingTrackId: text(input.readingTrackId || existing.readingTrackId, 160),
+      vocabularyContentId: text(input.vocabularyContentId || existing.vocabularyContentId, 240),
       state: existing.state === "unseen" ? "introduced" : existing.state,
       exposureCount: existing.exposureCount + 1,
       firstExposedAt: existing.firstExposedAt || stamp,
@@ -130,6 +135,8 @@ export function createContentEvidenceStore(adapter = {}, options = {}) {
       character: text(input.character || existing.character, 16),
       contentKind: text(input.contentKind || existing.contentKind, 24),
       provenance: text(input.provenance || existing.provenance, 80),
+      readingTrackId: text(input.readingTrackId || existing.readingTrackId, 160),
+      vocabularyContentId: text(input.vocabularyContentId || existing.vocabularyContentId, 240),
       lastOutcome: outcome,
       updatedAt: stamp
     };
@@ -137,6 +144,8 @@ export function createContentEvidenceStore(adapter = {}, options = {}) {
       next.recoveryCount += 1;
       next.lastRecoveryAt = stamp;
     } else if (independent) {
+      const sessionId = text(input.sessionId, 120);
+      if (sessionId) next.sessionIds = [...new Set([...(next.sessionIds || []), sessionId])].slice(-16);
       next.practiceCount += 1;
       next.independentPracticeCount += 1;
       if (outcome === "correct") {
@@ -196,13 +205,24 @@ export function createContentEvidenceStore(adapter = {}, options = {}) {
   function listMistakes(options = {}) {
     const rows = Object.values(readAll())
       .map(value => normalizeRecord(value))
-      .filter(row => MODES.includes(row.mode) && row.recentWrongCount > 0);
+      .filter(row => MODES.includes(row.mode) && row.mode !== "reading" && row.recentWrongCount > 0);
     const character = text(options.character, 16);
     const limitValue = Math.max(1, Math.min(50, Number(options.limit) || 20));
     return rows
       .filter(row => !character || row.character === character)
       .sort((a, b) => String(b.lastWrongAt || "").localeCompare(String(a.lastWrongAt || "")))
       .slice(0, limitValue);
+  }
+
+  function list(mode = null, options = {}) {
+    const selectedMode = mode == null ? null : String(mode);
+    if (selectedMode && !MODES.includes(selectedMode)) return [];
+    const character = text(options.character, 16);
+    const contentKind = text(options.contentKind, 40);
+    return Object.values(readAll())
+      .map(value => normalizeRecord(value))
+      .filter(row => (!selectedMode || row.mode === selectedMode) && (!character || row.character === character) && (!contentKind || row.contentKind === contentKind))
+      .sort((a, b) => String(a.updatedAt || "").localeCompare(String(b.updatedAt || "")) || String(a.contentId).localeCompare(String(b.contentId)));
   }
 
   return Object.freeze({
@@ -214,6 +234,7 @@ export function createContentEvidenceStore(adapter = {}, options = {}) {
     recordExposure,
     recordOutcome,
     selectContent,
+    list,
     listMistakes
   });
 }

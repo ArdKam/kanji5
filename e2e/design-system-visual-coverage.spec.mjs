@@ -120,6 +120,10 @@ async function startApp(page, { language = "en", theme = "light" } = {}) {
   }, { language, theme });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+  const todayHome = page.locator(".today-home");
+  await page.locator(".experience-nav .experience-tab").nth(0).click();
+  await expect(todayHome).toBeHidden({ timeout: 15000 });
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
 }
 
 test("visual coverage: onboarding steps, selected states, RTL-sized layouts and system theme", async ({ page }, testInfo) => {
@@ -318,9 +322,24 @@ test("visual coverage: simplified Learning back across themes, breakpoints and r
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await card.locator(".learning-back-footer .rating-good").click();
-    await expect(page.locator(".session-feedback")).toBeVisible({ timeout: 10000 });
-    await audit.capture("learning-rating-feedback-persian-dark");
+    try {
+      await expect(feedback).toBeVisible({ timeout: 10000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        visibleFeedback: Boolean(document.querySelector(".session-feedback")),
+        experience: [...document.querySelectorAll(".experience-tab")].map(tab => ({ label: tab.textContent, current: tab.getAttribute("aria-current") })),
+        todayVisible: Boolean(document.querySelector(".today-home")),
+        learningVisible: Boolean(document.querySelector(".learning-card")),
+        session: window.__KANJI5_V16_SESSION_API__?.getSession?.() ?? null,
+        review: window.__KANJI5_REVIEW_RUNTIME__?.snapshot?.() ?? null,
+        snapshot: window.__KANJI5_V19_V2_LAST_SNAPSHOT__ ? {
+          session: window.__KANJI5_V19_V2_LAST_SNAPSHOT__.session,
+          learning: window.__KANJI5_V19_V2_LAST_SNAPSHOT__.learning,
+          sessionSummary: window.__KANJI5_V19_V2_LAST_SNAPSHOT__.sessionSummary,
+        } : null,
+      }));
+      throw new Error("Session feedback did not appear after a Learning rating. Runtime diagnostics: " + JSON.stringify(diagnostics) + ". Original: " + String(error));
+    }
   } finally {
     await audit.persist();
   }

@@ -31,6 +31,7 @@ export type Snapshot = {
   dailySummary?: {
     dueCount?: number;
     newCount?: number;
+    availableNewCount?: number | null;
     masteredCount?: number;
     streak?: number;
   };
@@ -42,7 +43,10 @@ export type Snapshot = {
   };
   upcomingReviews?: { character: string; dueAt: string }[];
   session?: {
+    sessionId?: string;
+    experience?: string;
     status?: string;
+    resumed?: boolean;
     completionFraction?: number;
     plannedTotal?: number;
     remainingTotal?: number;
@@ -98,9 +102,13 @@ export type Snapshot = {
     reasons?: string[];
   };
   sessionSummary?: {
+    sessionId?: string;
+    completionStatus?: string;
+    reviews?: number;
+    recallAttempts?: number;
     attempts?: number;
     correct?: number;
-    accuracy?: number;
+    accuracy?: number | null;
   };
   recentOutcomes?: {
     character?: string;
@@ -262,6 +270,7 @@ export type Boundary = {
   clearTransient?: () => Promise<boolean>;
   resetProgress?: () => boolean;
   startLearningSession: () => Promise<void>;
+  finishSession: () => Promise<boolean>;
   startLearningExperience: () => Promise<void>;
   startPracticeExperience: () => Promise<void>;
   startExercise: () => Promise<void>;
@@ -327,6 +336,9 @@ export async function getStats(): Promise<NonNullable<Snapshot["stats"]>> {
 
 export async function startLearningSession(): Promise<void> {
   return (await waitForEngine()).startLearningSession();
+}
+export async function finishLearningSession(): Promise<boolean> {
+  return (await waitForEngine()).finishSession();
 }
 export async function startLearningExperience(): Promise<void> {
   return (await waitForEngine()).startLearningExperience();

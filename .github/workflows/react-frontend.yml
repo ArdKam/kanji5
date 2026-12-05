@@ -168,6 +168,9 @@ jobs:
       - name: Run statistics dashboard gate
         working-directory: .
         run: npx playwright test --timeout=20000 --retries=0 e2e/stats-dialog.spec.mjs
+      - name: Run Today and session-completion flow gate
+        working-directory: .
+        run: npx playwright test --timeout=20000 --retries=0 e2e/react-today-flow.spec.mjs
       - name: Run learning card flip gate
         working-directory: .
         run: npx playwright test --timeout=20000 --retries=0 e2e/react-learning-card-flip.spec.mjs

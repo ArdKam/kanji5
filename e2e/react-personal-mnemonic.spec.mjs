@@ -8,6 +8,16 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+async function enterLearning(page){
+  const todayHome=page.locator(".today-home");
+  await expect(page.locator(".today-home, #root .learning-card").first()).toBeVisible({timeout:20000});
+  if(await todayHome.isVisible()){
+    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:15000});
+}
+
 async function openFirstKanjiMnemonic(page) {
   await page.locator(".experience-nav .experience-tab").nth(2).click();
   await expect(page.locator(".dictionary-page")).toBeVisible({ timeout: 10000 });
@@ -24,6 +34,7 @@ async function openFirstKanjiMnemonic(page) {
 
 test("personal mnemonic can be saved, edited, cleared, and survives a reload in Dictionary", async ({ page }) => {
   await page.goto("/");
+  await enterLearning(page);
   const { dialog, editor } = await openFirstKanjiMnemonic(page);
 
   await editor.fill("A student learning under a roof.");
@@ -31,6 +42,7 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload in 
   await expect(editor).toHaveValue("A student learning under a roof.");
 
   await page.reload();
+  await enterLearning(page);
   const reloaded = await openFirstKanjiMnemonic(page);
   await expect(reloaded.editor).toHaveValue("A student learning under a roof.");
 
@@ -41,6 +53,7 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload in 
   await reloaded.editor.fill("");
   await reloaded.dialog.getByRole("button", { name: "Save mnemonic", exact: true }).click();
   await expect(reloaded.editor).toHaveValue("");
+  await expect(reloadedCard.locator(".mnemonic-action")).toHaveAttribute("aria-label", "Personal mnemonic");
 });
 
 test("unsaved dictionary mnemonic drafts survive tab switches", async ({ page }) => {

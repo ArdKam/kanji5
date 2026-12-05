@@ -12,8 +12,22 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+async function enterLearning(page){
+  const todayHome=page.locator(".today-home");
+  await expect(page.locator(".today-home, #root .learning-card").first()).toBeVisible({timeout:20000});
+  if(await todayHome.isVisible()){
+    const primary=page.locator(".today-home-primary");
+    await expect(primary).toBeVisible();
+    await expect(primary).toHaveText("Start learning");
+    await primary.click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:20000});
+}
+
 test("Dictionary Mnemonic retains reading bridges, vocabulary associations and lookalike aids", async ({ page }) => {
   await page.goto("/");
+  await enterLearning(page);
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
   await page.locator(".experience-nav .experience-tab").nth(2).click();
   await expect(page.locator(".dictionary-page")).toBeVisible({ timeout: 10000 });

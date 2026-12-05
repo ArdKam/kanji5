@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
 test("learning front has one clear focal point and a descriptive reveal action", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
+  await page.locator('.experience-nav .experience-tab').nth(0).click();
   const card = page.locator("#root .learning-card");
   await expect(card).toBeVisible({ timeout: 20000 });
   await expect(card.locator(".learning-card-front .learning-context-label")).toBeVisible();
@@ -22,6 +23,7 @@ test("learning card and rating footer stay clear of the fixed bottom navigation"
   for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 390, height: 640 }]) {
     await page.setViewportSize(viewport);
     await page.goto("/");
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
     const card = page.locator("#root .learning-card");
     await expect(card).toBeVisible({ timeout: 20000 });
     await page.getByRole("button", { name: "Reveal meaning & readings" }).click();
@@ -52,6 +54,7 @@ test("topic learning opens from Learning and starts a scoped topic session", asy
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
+  await page.locator('.experience-nav .experience-tab').nth(0).click();
   await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: "Learn by topic" }).click();
 

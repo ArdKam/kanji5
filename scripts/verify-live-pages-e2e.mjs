@@ -107,6 +107,11 @@ try {
       await onboarding.waitFor({ state: 'hidden', timeout: 15000 });
     }
     await appShell.waitFor({ state: 'visible', timeout: 30000 });
+    const learningTab = page.locator('.experience-nav .experience-tab').nth(0);
+    await learningTab.waitFor({ state: 'visible', timeout: 10000 });
+    if (await page.locator('.today-home').isVisible().catch(() => false)) {
+      await learningTab.click();
+    }
     await page.locator('#root .learning-card').waitFor({ state: 'visible', timeout: 15000 });
 
     const reveal = page.locator('#root .learning-card-front .button.primary.wide');
@@ -128,6 +133,7 @@ try {
     });
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.locator('#root .app-shell').waitFor({ state: 'visible', timeout: 30000 });
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
     await page.locator('#root .learning-card').waitFor({ state: 'visible', timeout: 15000 });
     const reviewCountAfterReload = await page.evaluate(() => {
       const raw = localStorage.getItem('kanji5-v1-reviews');
@@ -217,6 +223,7 @@ try {
     const offlinePage = await context.newPage();
     await offlinePage.goto(baseUrl + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await offlinePage.locator('#root .app-shell').waitFor({ state: 'visible', timeout: 30000 });
+    await offlinePage.locator('.today-home').waitFor({ state: 'visible', timeout: 10000 });
     await offlinePage.evaluate(async () => { await navigator.serviceWorker.ready; });
     await expect.poll(async () => offlinePage.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     const onboardingComplete = await offlinePage.evaluate(() => localStorage.getItem('kanji5-onboarding-v2'));
@@ -225,7 +232,9 @@ try {
     await context.setOffline(true);
     await offlinePage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await offlinePage.locator('#root .app-shell').waitFor({ state: 'visible', timeout: 30000 });
-    await offlinePage.locator('#root .daily-summary').waitFor({ state: 'visible', timeout: 10000 });
+    await offlinePage.locator('.today-home').waitFor({ state: 'visible', timeout: 10000 });
+    await offlinePage.locator('.experience-nav .experience-tab').nth(0).click();
+    await offlinePage.locator('#root .learning-card').waitFor({ state: 'visible', timeout: 10000 });
     if (pageErrors.length) throw new Error('LIVE_SMOKE_PAGE_ERRORS: ' + pageErrors.join(' | '));
     console.log('LIVE_PAGES_OFFLINE_AND_SMOKE_E2E_VERIFIED');
   } finally {

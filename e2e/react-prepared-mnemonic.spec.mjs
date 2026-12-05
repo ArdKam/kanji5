@@ -7,6 +7,16 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+async function enterLearning(page){
+  const todayHome=page.locator(".today-home");
+  await expect(page.locator(".today-home, #root .learning-card").first()).toBeVisible({timeout:20000});
+  if(await todayHome.isVisible()){
+    await page.locator(".experience-nav .experience-tab").nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:15000});
+}
+
 test("prepared mnemonics and memory bridges are available in the Dictionary", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
@@ -14,6 +24,7 @@ test("prepared mnemonics and memory bridges are available in the Dictionary", as
     localStorage.setItem("kanji5-ui-language", "en");
   });
   await page.goto("/");
+  await enterLearning(page);
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
   await page.locator(".experience-nav .experience-tab").nth(2).click();
   await expect(page.locator(".dictionary-page")).toBeVisible({ timeout: 10000 });

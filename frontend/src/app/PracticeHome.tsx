@@ -21,11 +21,15 @@ export function PracticeHome({
   busy = false,
   onStartActiveRecall,
   onStartCustomStudy,
+  hasActiveSession = false,
+  onFinishSession,
 }: {
   language: Language;
   busy?: boolean;
   onStartActiveRecall: () => Promise<void>;
   onStartCustomStudy: (filter: CustomStudyFilter) => Promise<boolean>;
+  hasActiveSession?: boolean;
+  onFinishSession: () => Promise<void>;
 }) {
   const [catalog, setCatalog] = useState<KanjiCatalogItem[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
@@ -135,10 +139,17 @@ export function PracticeHome({
           <h3 id="practice-recommended-title">{t("practiceRecommendedTitle", language)}</h3>
           <p className="subtitle">{t("practiceRecommendedHint", language)}</p>
         </div>
-        <button className="button primary practice-start-button" type="button" disabled={busy} onClick={() => void onStartActiveRecall()}>
-          <span>{t("startExercise", language)}</span>
-          <span aria-hidden="true" className="practice-button-arrow">{language === "fa" ? "←" : "→"}</span>
-        </button>
+        <div className="practice-home-actions">
+          <button className="button primary practice-start-button" type="button" disabled={busy} onClick={() => void onStartActiveRecall()}>
+            <span>{t("startExercise", language)}</span>
+            <span aria-hidden="true" className="practice-button-arrow">{language === "fa" ? "←" : "→"}</span>
+          </button>
+          {hasActiveSession ? (
+            <button className="button secondary practice-finish-button" type="button" disabled={busy} onClick={() => void onFinishSession()}>
+              {t("finishSession", language)}
+            </button>
+          ) : null}
+        </div>
       </section>
 
       <details className="practice-topic-section">

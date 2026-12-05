@@ -323,7 +323,7 @@ function learningBridgeSnapshot(){return reviewSnapshot();}
 
 function resetRuntime(){customStudyFilter=null;ratingTransitionLocked=false;try{sessionStorage.removeItem(CUSTOM_STUDY_STORAGE)}catch(_){window.__KANJI5_REVIEW_STORAGE_DEGRADED__=true;}state=window.__KANJI5_STATE__.reset(DEFAULTS,state.deck);if(fsrs)initScheduler();buildQueue();next();if(IS_LEGACY)updateStats();notifyV2Learning();return true}
 window.__KANJI5_REVIEW_RUNTIME__=Object.freeze({snapshot:reviewSnapshot,reveal:directReveal,rate:directRate,updateSettings:updateRuntimeSettings,reset:resetRuntime,setCustomStudyFilter,clearCustomStudyFilter});
-window.__KANJI5_V19_REVIEW_BRIDGE__=Object.freeze({snapshot:reviewSnapshot,previewLearningRatings,setCustomStudyFilter,clearCustomStudyFilter,getCustomStudyTopicId:()=>typeof customStudyFilter?.topicId==="string"?customStudyFilter.topicId:null,reveal:(direct=false)=>{if(!IS_LEGACY||direct)return directReveal();const button=document.getElementById('revealBtn');if(!button)return false;window.__KANJI5_CANONICAL_REVEAL__=true;button.click();setTimeout(()=>{delete window.__KANJI5_CANONICAL_REVEAL__},0);setTimeout(notifyV2Learning,0);return true;},rate:(rating)=>{if(!IS_LEGACY)return directRate(rating);const button=document.querySelector(`.rate[data-r="${String(rating||'')}"]`);if(!button)return false;button.click();setTimeout(notifyV2Learning,0);return true;}});
+window.__KANJI5_V19_REVIEW_BRIDGE__=Object.freeze({snapshot:reviewSnapshot,previewLearningRatings,setCustomStudyFilter,clearCustomStudyFilter,getCustomStudyTopicId:()=>typeof customStudyFilter?.topicId==="string"?customStudyFilter.topicId:null,getQueueAvailability:()=>{if(!modernStartupReady)return{ready:false,availableNewCount:null};const ids=[...new Set(Array.isArray(state.queue)?state.queue:[])];return{ready:true,availableNewCount:ids.filter(id=>!state.cards[id]).length};},reveal:(direct=false)=>{if(!IS_LEGACY||direct)return directReveal();const button=document.getElementById('revealBtn');if(!button)return false;window.__KANJI5_CANONICAL_REVEAL__=true;button.click();setTimeout(()=>{delete window.__KANJI5_CANONICAL_REVEAL__},0);setTimeout(notifyV2Learning,0);return true;},rate:(rating)=>{if(!IS_LEGACY)return directRate(rating);const button=document.querySelector(`.rate[data-r="${String(rating||'')}"]`);if(!button)return false;button.click();setTimeout(notifyV2Learning,0);return true;}});
 
 function updateStreak(){const t=todayKey(),s=state.streak;if(s.lastActiveDate===t)return;const y=new Date();y.setDate(y.getDate()-1);const yesterday=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit"}).format(y);s.current=s.lastActiveDate===yesterday?(s.current||0)+1:1;s.longest=Math.max(s.longest||0,s.current);s.lastActiveDate=t}
 function review(which){
@@ -349,6 +349,7 @@ function review(which){
   if(state.queue[0]===id)state.queue.shift();else state.queue=state.queue.filter(queued=>queued!==id);
   if((rec.card.state===1||rec.card.state===3)&&!state.queue.includes(id))state.queue.push(id);
   save();
+  if(!IS_LEGACY)window.__KANJI5_V16_SESSION_API__?.recordReview?.(which);
   const hitGoal=!state.goalCelebrated&&state.todayReviewCount>=state.settings.dailyGoal;
   if(hitGoal){state.goalCelebrated=true;toast("🎉 هدف روزانه تکمیل شد!")}else if(IS_LEGACY)toast(which==="Again"?"برمی‌گردد برای مرور نزدیک.":"ثبت شد.");
   next();return true

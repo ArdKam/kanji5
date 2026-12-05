@@ -1,6 +1,16 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 
+async function enterLearning(page){
+  const todayHome=page.locator('.today-home');
+  await expect(page.locator('.today-home, #root .learning-card').first()).toBeVisible({timeout:20000});
+  if(await todayHome.isVisible()){
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+    await expect(todayHome).toBeHidden({timeout:15000});
+  }
+  await expect(page.locator('#root .learning-card')).toBeVisible({timeout:15000});
+}
+
 async function clean(page){
   await page.goto('/');
   await page.evaluate(()=>{
@@ -33,11 +43,12 @@ for(const viewport of [
 
 test('React presentation meets core keyboard, focus, motion and touch-target accessibility checks with current rendered controls', async ({page})=>{
   await clean(page);
+  await expect(page.locator('.today-home')).toBeVisible({timeout:15000});
 
   const semantics=await page.evaluate(()=>({
     skipHref:document.querySelector('.skip-link')?.getAttribute('href'),
-    progressRole:document.querySelector('.progress')?.getAttribute('role'),
-    progressLabel:document.querySelector('.progress')?.getAttribute('aria-label'),
+    progressRole:document.querySelector('.today-home-goal-track, .progress')?.getAttribute('role'),
+    progressLabel:document.querySelector('.today-home-goal-track, .progress')?.getAttribute('aria-label'),
     navLabel:document.querySelector('.experience-nav')?.getAttribute('aria-label'),
     feedbackLive:document.querySelector('.feedback')?.getAttribute('aria-live'),
     feedbackTabIndex:document.querySelector('.feedback')?.getAttribute('tabindex'),
@@ -62,11 +73,13 @@ test('React presentation meets core keyboard, focus, motion and touch-target acc
   await page.emulateMedia({reducedMotion:'reduce'});
   const motion=await page.evaluate(()=>({
     matches:matchMedia('(prefers-reduced-motion: reduce)').matches,
-    progressTransition:getComputedStyle(document.querySelector('.progress > span')).transitionDuration
+    progressTransition:getComputedStyle(document.querySelector('.today-home-goal-track > span, .progress > span')).transitionDuration
   }));
   expect(motion.matches).toBe(true);
   expect(parseFloat(motion.progressTransition)).toBeLessThanOrEqual(0.01);
 
+  // Enter the study surface explicitly; Today remains the first landing surface.
+  await enterLearning(page);
   // Establish the documented education precondition: active recall requires at least one seen kanji.
   const reveal=page.locator('#root .learning-card-front .button.primary.wide');
   await expect(reveal).toBeVisible();
@@ -152,6 +165,7 @@ test('learning card reveal moves focus out of the aria-hidden face and emits no 
   });
 
   await clean(page);
+  await enterLearning(page);
 
   const reveal=page.locator('#root .learning-card-front .button.primary.wide');
   try {
@@ -187,6 +201,7 @@ test('learning card reveal moves focus out of the aria-hidden face and emits no 
 
 test('learning-card back is a single answer surface without internal page navigation', async ({page})=>{
   await clean(page);
+  await enterLearning(page);
   const card=page.locator('#root .learning-card');
   await card.locator('.learning-card-front .button.primary.wide').click();
   await expect(card.locator('.learning-answer-layout')).toBeVisible();
@@ -202,6 +217,7 @@ test('rating a revealed learning card clears focus before the back face is hidde
   });
 
   await clean(page);
+  await enterLearning(page);
   const card=page.locator('#root .learning-card');
   await card.getByRole('button',{name:'نمایش معنی و خوانش‌ها'}).click();
   await expect(card).toHaveClass(/is-revealed/,{timeout:10000});
@@ -284,6 +300,20 @@ test('Dictionary Writing tab retains interactive stroke-order playback',async({p
   await expect(dialog).toBeVisible();
   await dialog.getByRole("tab",{name:"Writing",exact:true}).click();
   const panel=dialog.locator("#dictionary-section-panel-writing .stroke-order-panel");
+  await enterLearning(page);
+  const card=page.locator("#root .learning-card");
+  await expect(card).toBeVisible({timeout:20000});
+  await card.getByRole("button",{name:"Reveal meaning & readings"}).click();
+  await expect(card).toHaveClass(/is-revealed/,{timeout:10000});
+  const pager=card.locator(".learning-back-page-nav");
+  const nextPage=pager.locator(".learning-back-page-shortcut").last();
+  for(let i=0;i<3;i++){
+    await expect(nextPage).toBeEnabled();
+    await nextPage.dispatchEvent("click");
+    await page.waitForTimeout(520);
+  }
+
+  const panel=card.locator(".learning-back-page.active .stroke-order-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator(".stroke-order-stage svg")).toBeVisible({timeout:15000});
   await expect(panel.locator(".stroke-order-controls button")).toHaveCount(3);
@@ -410,6 +440,7 @@ test('English shell does not retain Persian presentation labels',async({page})=>
   await expect(page.locator('#root .app-shell')).toBeVisible({timeout:20000});
   await expect(page.locator('.header .eyebrow')).toHaveText('Smart learning');
   await expect(page.locator('.header h1')).toHaveText('Rinemi');
+  await enterLearning(page);
   await expect(page.locator('.daily-summary')).toHaveAttribute('aria-label',"Today’s summary");
   await expect(page.locator('.header-menu-trigger')).toHaveAttribute('aria-label','More');
   await page.locator('.header-menu-trigger').click();
