@@ -53,7 +53,11 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload in 
   await reloaded.editor.fill("");
   await reloaded.dialog.getByRole("button", { name: "Save mnemonic", exact: true }).click();
   await expect(reloaded.editor).toHaveValue("");
-  await expect(reloadedCard.locator(".mnemonic-action")).toHaveAttribute("aria-label", "Personal mnemonic");
+
+  await page.reload();
+  await enterLearning(page);
+  const clearedAfterReload = await openFirstKanjiMnemonic(page);
+  await expect(clearedAfterReload.editor).toHaveValue("");
 });
 
 test("unsaved dictionary mnemonic drafts survive tab switches", async ({ page }) => {
