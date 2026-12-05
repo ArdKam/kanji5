@@ -38,8 +38,8 @@ const frequencyEvidence = (examples, counts) => ({
   version: "fixture-2026-v1",
   license: "CC BY 4.0",
   url: "https://frequency.example.test/dataset",
-  measure: "corpus-token-count",
-  words: examples.map((item,index)=>({vocabularyContentId:item.vocabularyContentId,count:counts[index],rank:index+1})),
+  measure: "per-million-rate",
+  words: examples.map((item,index)=>({vocabularyContentId:item.vocabularyContentId,perMillion:counts[index],rank:index+1})),
 });
 const firstExamples = [
   example("食べる", "たべる", "たべる", "taberu"),
