@@ -23,7 +23,7 @@ Git blob sizes at the application baseline:
 | **Data-cache subtotal** | **3 files** | **2,202,681** |
 | `kanji-radicals.json` | Service-worker shell | 32,813 |
 | `kanji-radical-map.json` | Service-worker shell | 33,363 |
-| **All five local Kanji JSON resources** | | **2,268,857** |
+| **Five precached Kanji reference datasets** | | **2,268,857** |
 
 The current source deck contains 2,136 Jōyō Kanji. The visual-structure JSON is the largest local canonical data resource at approximately 1.60 MiB raw. These are repository blob sizes, not HTTP encoded transfer sizes.
 
