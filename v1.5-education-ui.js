@@ -9,12 +9,14 @@ if(!state||!CORE)return;
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const safe=v=>String(v??'').replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
 const DEFAULTS=state.EDUCATION_DEFAULTS||{production:true,vocabulary:true,context:true};
-let edu={item:null,mode:null,word:null,sentence:null,answered:false,taskId:null,contentId:null,startedAt:null,revealed:false};
+let edu={item:null,mode:null,word:null,sentence:null,readingTrack:null,readingExample:null,answered:false,taskId:null,contentId:null,startedAt:null,revealed:false};
 let networkPromise=null;
 const network=()=>networkPromise||(networkPromise=import('./v1.5-network.js'));
 const sessionFeedback=import('./v1.6-session-feedback.js');
 const outcomeCore=import('./v1.9-outcome-core.js');
 const contentEvidencePromise=import('./v1.9-content-evidence.js');
+const readingTrackCorePromise=import('./v1.9-reading-track-core.js');
+const readingCurriculumPromise=import('./v1.9-reading-track-curriculum.js');
 const learnerContentPromise=import('./v1.9-learner-content-core.js');
 async function sessionApi(){try{await sessionFeedback}catch(_){}return window.__KANJI5_V16_SESSION_AUTH__||window.__KANJI5_V16_SESSION_API__}
 async function normalizeOutcome(mode,result,meta={}){const api=await outcomeCore;return api.normalizeOutcome(mode,result,meta)}
@@ -24,9 +26,67 @@ function seenItems(){const ids=new Set(Object.keys(state.readAppState().cards||{
 function knowledge(){return state.readKnowledge()}
 function stageLabel(stage){return({new:'جدید',exposed:'آشنا شده',learning:'در حال یادگیری',reinforcing:'در حال تثبیت',mastered:'مسلط'})[stage]||stage}
 function chooseChoices(target){const history=knowledge()[target.character]?.distractors||{};return[target,...CORE.chooseDistractors(target,deck(),history,3)].sort((a,b)=>String(a?.character||'').localeCompare(String(b?.character||'')))}
-function answerText(){if(edu.mode==='meaning')return safe((edu.item.meaning||[]).join(' · ')||'—');if(edu.mode==='reading')return safe([...(edu.item.on||[]),...(edu.item.kun||[])].join(' · ')||'—');if(edu.mode==='production')return safe(edu.item.character);if(edu.mode==='vocabulary'&&edu.word)return`${safe(edu.word.word)} · ${safe(edu.word.reading)}`;if(edu.mode==='context'&&edu.sentence)return safe(edu.item.character);return safe(edu.item.character)}
-function exercisePrompt(){return ({meaning:'معنی این کانجی را به انگلیسی بنویس.',reading:'یک خوانش رایج این کانجی را بنویس؛ Hiragana یا Romaji.',production:'با دیدن این معنی، کانجی را خودت تولید کن.',vocabulary:'واژهٔ کامل را به ژاپنی بنویس.',context:'کانجیِ حذف‌شده را در جمله وارد کن.'})[edu.mode]||'تمرین آموزشی'}
-async function publishV2Exercise(){if(!isV2()||!edu.item||!edu.mode)return;const boundary=window.__KANJI5_V19_V2_BOUNDARY__;if(!boundary)return;const learnerApi=await learnerContentPromise;const learnerContent=learnerApi.buildLearnerContent({character:edu.item.character,meanings:edu.item.meaning,on:edu.item.on,kun:edu.item.kun});const primaryMeanings=learnerContent.meanings.primary.length?learnerContent.meanings.primary:(edu.item.meaning||[]);let contentId=edu.item.id||edu.item.character,provenance='local',stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'Type your answer'},answerHint=answerText(),choices=[],prompt=exercisePrompt(),modality=edu.mode==='meaning'||edu.mode==='reading'?'free-recall':'unknown';if(edu.mode==='meaning'){stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. school'}}else if(edu.mode==='reading'){stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. gaku or がく'}}else if(edu.mode==='production'){stimulus={kind:'meaning',primary:primaryMeanings.join(' · ')||'—',inputPlaceholder:'پاسخ را وارد کنید'};choices=chooseChoices(edu.item).map(item=>item.character);modality='independent-typed-production'}else if(edu.mode==='vocabulary'&&edu.word){contentId=edu.contentId||edu.word.contentId||`${edu.item.character}:${edu.word.word}`;provenance='kanjiapi';if(edu.contentStage==='introduction'){stimulus={kind:'vocabulary-intro',primary:edu.word.word,secondary:edu.word.reading||'',translation:edu.word.meaning||''};prompt='review-new-content';modality='content-exposure'}else{stimulus={kind:'masked-vocabulary',primary:edu.word.word.replaceAll(edu.item.character,'＿'),secondary:edu.word.reading||'',translation:edu.word.meaning||'',inputPlaceholder:'Select the missing Kanji'};choices=chooseChoices(edu.item).map(item=>item.character);prompt='کدام کانجی جای خالی را کامل می‌کند؟';modality='cued-kanji-completion'}answerHint=`${edu.word.word} · ${edu.word.reading||''}`}else if(edu.mode==='context'&&edu.sentence){contentId=edu.contentId||edu.sentence.contentId||`${edu.item.character}:${edu.sentence.text}`;provenance='tatoeba';if(edu.contentStage==='introduction'){stimulus={kind:'context-intro',primary:edu.sentence.text,translation:edu.sentence.english||''};prompt='review-new-content';modality='content-exposure'}else{stimulus={kind:'masked-context',primary:edu.sentence.text.replaceAll(edu.item.character,'＿'),translation:edu.sentence.english||'',inputPlaceholder:'Select the missing Kanji'};choices=chooseChoices(edu.item).map(item=>item.character);prompt='کدام کانجی جمله را کامل می‌کند؟';modality='cued-sentence-completion'}answerHint=edu.item.character}edu.contentId=contentId;edu.taskId=`${edu.item.character}:${edu.mode}:${contentId}`;await boundary.setExercise({mode:edu.mode,prompt,character:edu.item.character,stimulus,choices,answerHint,contentId,contentVersion:'1',provenance,contentStage:edu.contentStage||'retrieval',contentState:edu.contentState||'',modality})}function uiNode(tag,className='',textValue=null){
+function answerText(){if(edu.mode==='meaning')return safe((edu.item.meaning||[]).join(' · ')||'—');if(edu.mode==='reading'&&edu.readingTrack&&edu.readingExample)return safe(edu.readingExample.fullReading);if(edu.mode==='reading')return safe([...(edu.item.on||[]),...(edu.item.kun||[])].join(' · ')||'—');if(edu.mode==='production')return safe(edu.item.character);if(edu.mode==='vocabulary'&&edu.word)return`${safe(edu.word.word)} · ${safe(edu.word.reading)}`;if(edu.mode==='context'&&edu.sentence)return safe(edu.item.character);return safe(edu.item.character)}
+function exercisePrompt(){return ({meaning:'معنی این کانجی را به انگلیسی بنویس.',reading:edu.readingTrack?'خوانش کامل این واژه را به هیراگانا یا روماجی بنویس.':'یک خوانش رایج این کانجی را بنویس؛ Hiragana یا Romaji.',production:'با دیدن این معنی، کانجی را خودت تولید کن.',vocabulary:'واژهٔ کامل را به ژاپنی بنویس.',context:'کانجیِ حذف‌شده را در جمله وارد کن.'})[edu.mode]||'تمرین آموزشی'}
+async function publishV2Exercise(){
+ if(!isV2()||!edu.item||!edu.mode)return;
+ const boundary=window.__KANJI5_V19_V2_BOUNDARY__;
+ if(!boundary)return;
+ const learnerApi=await learnerContentPromise;
+ const learnerContent=learnerApi.buildLearnerContent({character:edu.item.character,meanings:edu.item.meaning,on:edu.item.on,kun:edu.item.kun});
+ const primaryMeanings=learnerContent.meanings.primary.length?learnerContent.meanings.primary:(edu.item.meaning||[]);
+ let contentId=edu.contentId||edu.item.id||edu.item.character,provenance='local';
+ let stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'Type your answer'};
+ let answerHint=answerText(),choices=[],prompt=exercisePrompt();
+ let modality=edu.mode==='meaning'||edu.mode==='reading'?'free-recall':'unknown';
+ if(edu.mode==='meaning'){
+   stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. school'};
+ }else if(edu.mode==='reading'&&edu.readingTrack&&edu.readingExample){
+   contentId=edu.contentId;
+   provenance=edu.readingExample.provenance?.source||'reading-curriculum';
+   stimulus={kind:'reading-track-word',primary:edu.readingExample.written,secondary:'',translation:edu.readingExample.meaning,inputPlaceholder:'e.g. taberu or たべる'};
+   prompt='reading-track-word';
+   answerHint=edu.readingExample.fullReading;
+   modality='free-recall';
+ }else if(edu.mode==='reading'){
+   stimulus={kind:'kanji',primary:edu.item.character,inputPlaceholder:'e.g. gaku or がく'};
+ }else if(edu.mode==='production'){
+   stimulus={kind:'meaning',primary:primaryMeanings.join(' · ')||'—',inputPlaceholder:'پاسخ را وارد کنید'};
+   choices=chooseChoices(edu.item).map(item=>item.character);
+   modality='independent-typed-production';
+ }else if(edu.mode==='vocabulary'&&edu.word){
+   contentId=edu.contentId||edu.word.contentId||`${edu.item.character}:${edu.word.word}`;
+   provenance='kanjiapi';
+   if(edu.contentStage==='introduction'){
+     stimulus={kind:'vocabulary-intro',primary:edu.word.word,secondary:edu.word.reading||'',translation:edu.word.meaning||''};
+     prompt='review-new-content';
+     modality='content-exposure';
+   }else{
+     stimulus={kind:'masked-vocabulary',primary:edu.word.word.replaceAll(edu.item.character,'＿'),secondary:edu.word.reading||'',translation:edu.word.meaning||'',inputPlaceholder:'Select the missing Kanji'};
+     choices=chooseChoices(edu.item).map(item=>item.character);
+     prompt='کدام کانجی جای خالی را کامل می‌کند؟';
+     modality='cued-kanji-completion';
+   }
+   answerHint=`${edu.word.word} · ${edu.word.reading||''}`;
+ }else if(edu.mode==='context'&&edu.sentence){
+   contentId=edu.contentId||edu.sentence.contentId||`${edu.item.character}:${edu.sentence.text}`;
+   provenance='tatoeba';
+   if(edu.contentStage==='introduction'){
+     stimulus={kind:'context-intro',primary:edu.sentence.text,translation:edu.sentence.english||''};
+     prompt='review-new-content';
+     modality='content-exposure';
+   }else{
+     stimulus={kind:'masked-context',primary:edu.sentence.text.replaceAll(edu.item.character,'＿'),translation:edu.sentence.english||'',inputPlaceholder:'Select the missing Kanji'};
+     choices=chooseChoices(edu.item).map(item=>item.character);
+     prompt='کدام کانجی جمله را کامل می‌کند؟';
+     modality='cued-sentence-completion';
+   }
+   answerHint=edu.item.character;
+ }
+ edu.contentId=contentId;
+ edu.taskId=`${edu.item.character}:${edu.mode}:${contentId}`;
+ await boundary.setExercise({mode:edu.mode,prompt,character:edu.item.character,stimulus,choices,answerHint,contentId,contentVersion:'1',provenance,contentStage:edu.contentStage||'retrieval',contentState:edu.contentState||'',modality});
+}
   const el=document.createElement(tag);
   if(className)el.className=className;
   if(textValue!==null)el.textContent=String(textValue);
