@@ -13,6 +13,61 @@ export type LearnerMeaningRecord = {
 };
 
 export type Rating = "Again" | "Hard" | "Good" | "Easy";
+export type ReadingTrackExample = {
+  vocabularyContentId:string;
+  written:string;
+  fullReading:string;
+  targetReading:string;
+  meaning:string;
+  relation:string;
+  reviewStatus:"verified"|"unreviewed";
+  provenance:{source:string;version:string;url:string};
+};
+export type ReadingTrackMastery = {
+  state:"unseen"|"introduced"|"learning"|"weak"|"mastered"|"unavailable";
+  mastered:boolean;
+  hasMastered:boolean;
+  attempts:number;
+  correct:number;
+  accuracy:number|null;
+  vocabularyItems:number;
+  sessions:number;
+  exposureCount:number;
+  recentWrongCount:number;
+  maintenanceAttention:boolean;
+  confidence:number;
+};
+export type ReadingTrackView = {
+  id:string;
+  character:string;
+  reading:string;
+  readingType:"on"|"kun"|"special";
+  priorityRank:number;
+  priorityBasis:string;
+  priorityRationale:string;
+  eligible:boolean;
+  eligibilityReason:string;
+  reviewStatus:"verified"|"unreviewed";
+  unlocked:boolean;
+  mastered:boolean;
+  maintenanceAttention:boolean;
+  examples:ReadingTrackExample[];
+  mastery:ReadingTrackMastery;
+};
+export type ReadingProgression = {
+  schemaVersion:number;
+  kind:"reading-progression";
+  character:string;
+  available:boolean;
+  currentTrackId:string|null;
+  currentTrack:ReadingTrackView|null;
+  tracks:ReadingTrackView[];
+  unlockedTrackIds:string[];
+  newlyUnlockedTrackIds:string[];
+  newlyMasteredTrackIds:string[];
+  completed:boolean;
+  unavailableCount:number;
+};
 export type HandwritingSkill = {version?:string;attempts?:number;correct?:number;accuracy?:number;score?:number;averageScore?:number;recentAverageScore?:number;confidence?:number;consistency?:number;state?:string;momentum?:number;errorStreak?:number;successStreak?:number;lastScore?:number;lastOutcome?:string|null;feedbackCode?:string|null;feedbackStroke?:number|null;weakestMetric?:string|null;metrics?:{shape?:number|null;endpoints?:number|null;length?:number|null;direction?:number|null;curvature?:number|null;placement?:number|null}};
 export type HandwritingGradeLike = {overallSimilarity?:number;feedbackCode?:string;feedbackStroke?:number|null;perStroke?:Array<Record<string,unknown>>};
 
@@ -64,6 +119,7 @@ export type Snapshot = {
     learnerMeanings?: { primary?: string[]; secondary?: string[]; reference?: string[] };
     learnerMeaningRecords?: LearnerMeaningRecord[];
     learnerReadings?: { coreOn?: string[]; coreKun?: string[]; vocabularySupported?: string[]; referenceOn?: string[]; referenceKun?: string[] };
+    readingProgression?: ReadingProgression|null;
     examples?: { word?: string; reading?: string; meaning?: string; meaningLanguage?: LearnerMeaningLanguage; source?: string; sourceVersion?: string | null; reviewStatus?: "verified" | "unreviewed" | "unknown" }[];
     hint?: string;
     revealLabel?: string;
