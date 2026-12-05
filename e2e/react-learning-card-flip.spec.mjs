@@ -56,6 +56,8 @@ async function revealLearningCard(page, language = "en", theme = "light") {
   await card.locator(".learning-card-front .button.primary.wide").click();
   await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
   await expect(card.locator(".learning-answer-layout")).toBeVisible({ timeout: 10000 });
+  // Wait for the 3D transform to settle before measuring rendered touch targets.
+  await page.waitForTimeout(520);
   return card;
 }
 
@@ -184,10 +186,7 @@ test("single-surface layout and rating targets stay usable across compact themes
 });
 
 test("Again, Hard, Good, Easy keep their physical order and FSRS interval previews", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("kanji5-ui-language", "en"));
-  await page.goto("/");
-  await enterLearning(page);
-  const card = page.locator("#root .learning-card");
+  const card = await revealLearningCard(page, "en");
   const buttons = card.locator(".learning-back-footer .rating-grid .rating");
   await expect(buttons).toHaveCount(4);
   const order = await buttons.evaluateAll(nodes => nodes.map(node =>
