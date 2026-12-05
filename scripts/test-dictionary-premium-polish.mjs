@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [page, card, i18n, app, main, dictionaryPageCss] = await Promise.all([
+const [page, card, i18n, app, main, dictionaryPageCss, dictionaryCss] = await Promise.all([
   readFile(new URL("../frontend/src/app/DictionaryPage.tsx", import.meta.url), "utf8"),
   readFile(new URL("../frontend/src/app/DictionaryKanjiCard.tsx", import.meta.url), "utf8"),
   readFile(new URL("../frontend/src/app/i18n.ts", import.meta.url), "utf8"),
   readFile(new URL("../frontend/src/app/App.tsx", import.meta.url), "utf8"),
   readFile(new URL("../frontend/src/main.tsx", import.meta.url), "utf8"),
   readFile(new URL("../frontend/src/app/dictionary-page.css", import.meta.url), "utf8"),
+  readFile(new URL("../frontend/src/app/dictionary.css", import.meta.url), "utf8"),
 ]);
 
 assert.doesNotMatch(page, /dictionary-polish\.css/, "Dictionary styling must not add a separate CSS bundle");
@@ -49,7 +50,8 @@ assert.match(card, /dictionary-card-nav-previous[^>]*style=\{\{ width: 44/, "Pre
 assert.match(card, /dictionary-card-nav-next[^>]*style=\{\{ width: 44/, "Next navigation should have a touch-safe target");
 assert.match(card, /className="dialog-close" style=\{\{ width: 44/, "Card close control should have a touch-safe target");
 assert.match(card, /style=\{\{ height: isNarrowViewport \? "min\(790px/, "Mobile card height should be constrained without a CSS budget increase");
-assert.match(card, /dictionary-stroke-order-heading/, "Stroke order must have a visible section heading");
+assert.match(card, /<h3 className="dictionary-stroke-order-heading">\{t\("strokeOrder", language\)\}<\/h3>/, "Stroke order must have a visible localized section heading");
+assert.ok(dictionaryCss.includes(".dictionary-stroke-order-heading{"), "Stroke-order heading must use the shared Dictionary styling");
 assert.match(card, /dictionary-overview-meaning" dir="auto" style=\{\{ margin: 0, padding: 0, border: 0/, "Meaning should not be trapped in a redundant nested card");
 assert.match(card, /style=\{\{ minHeight: 44/, "Card tabs must retain touch-safe height");
 assert.match(card, /matchMedia\("\(max-width: 640px\)"\)/, "Card layout must adapt to narrow viewports");

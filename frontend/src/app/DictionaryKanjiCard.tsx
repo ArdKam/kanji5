@@ -24,6 +24,11 @@ export type DictionaryLearningReferenceDetails = {
   hintContext: MnemonicHintContext;
 };
 
+const toHiragana = (value: string) => Array.from(value).map(character => {
+  const code = character.charCodeAt(0);
+  return code >= 0x30a1 && code <= 0x30f6 ? String.fromCharCode(code - 0x60) : character;
+}).join("");
+
 const sectionLabel = (key: SectionKey, language: Language) => {
   if (language === "fa") {
     if (key === "overview") return "نمای کلی";
@@ -80,6 +85,7 @@ export function DictionaryKanjiCard({
   const [radicalInfo, setRadicalInfo] = useState<RadicalInfo | null>(null);
   const [handwritingSkill, setHandwritingSkill] = useState<HandwritingSkill | null>(null);
   const [activeSection, setActiveSection] = useState<SectionKey>("overview");
+  const [hiraganaReadings, setHiraganaReadings] = useState(false);
   const [isNarrowViewport, setIsNarrowViewport] = useState(false);
   const [navigationDirection, setNavigationDirection] = useState<"next" | "previous" | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
@@ -130,6 +136,7 @@ export function DictionaryKanjiCard({
 
   useEffect(() => {
     setActiveSection("overview");
+    setHiraganaReadings(false);
   }, [item.character]);
 
   useEffect(() => {
@@ -189,6 +196,9 @@ export function DictionaryKanjiCard({
     if (Math.abs(dx) < 56 || Math.abs(dx) <= Math.abs(dy) * 1.15) return;
     navigateKanji(dx > 0 ? "next" : "previous");
   };
+
+  const displayedOn = item.on.map(value => hiraganaReadings ? toHiragana(value) : value);
+  const displayedKun = item.kun.map(value => hiraganaReadings ? toHiragana(value) : value);
 
   const selectSection = (section: SectionKey) => {
     if (section === activeSection) return;
@@ -256,10 +266,15 @@ export function DictionaryKanjiCard({
           ? (language === "fa" ? "حذف از کانجی‌های ذخیره‌شده" : "Remove from Saved Kanji")
           : (language === "fa" ? "ذخیرهٔ کانجی" : "Save Kanji")}</span>
       </button>
-      <div className="readings-header dictionary-readings-header"><span>{t("reading", language)}</span></div>
+      <div className="readings-header dictionary-readings-header">
+        <span>{t("reading", language)}</span>
+        <button className="reading-toggle" type="button" aria-pressed={hiraganaReadings} onClick={() => setHiraganaReadings(value => !value)}>
+          {hiraganaReadings ? t("showKatakana", language) : t("showHiragana", language)}
+        </button>
+      </div>
       <div className="readings learning-back-readings dictionary-readings">
-        <DictionaryReading title="On’yomi" values={item.on} language={language} />
-        <DictionaryReading title="Kun’yomi" values={item.kun} language={language} />
+        <DictionaryReading title="On’yomi" values={displayedOn} language={language} />
+        <DictionaryReading title="Kun’yomi" values={displayedKun} language={language} />
       </div>
       <div className="dictionary-card-meta">
         {item.strokes ? <span>{t("dictionaryStrokes", language)} {formatNumber(item.strokes, language)}</span> : null}
@@ -351,6 +366,7 @@ export function DictionaryKanjiCard({
           aria-labelledby="dictionary-section-tab-writing"
           tabIndex={0}
         >
+          <h3 className="dictionary-stroke-order-heading">{t("strokeOrder", language)}</h3>
           <div className="dictionary-stroke-order-wrap" style={{ display: "grid", gap: 7 }}>
             <StrokeOrderViewer character={item.character} language={language} />
           </div>

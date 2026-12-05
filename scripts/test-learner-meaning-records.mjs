@@ -175,14 +175,18 @@ assert.deepEqual(card.learnerMeaningRecords.map(record => record.text), ["day", 
 assert.ok(card.learnerMeaningRecords.every(record => record.reviewStatus === "unreviewed"));
 assert.deepEqual(card.learnerMeanings.primary, ["day", "sun"]);
 
-const app = await (await import("node:fs/promises")).readFile(new URL("../frontend/src/app/App.tsx", import.meta.url), "utf8");
+import { readFile } from "node:fs/promises";
+const [app, learningBack, learningCardStyles] = await Promise.all([
+  readFile(new URL("../frontend/src/app/App.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../frontend/src/app/LearningCardBack.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../frontend/src/app/learning-card-enhancements.css", import.meta.url), "utf8"),
+]);
 assert.match(app, /record\.reviewStatus==="verified"/);
 assert.match(app, /getLanguage\(\)==="fa"&&!useReviewedLocalizedMeanings/);
 assert.match(app, /reviewedPersianMeaningUnavailable/);
-assert.match(app, /className="example-source-label"/);
-const learningCardStyles = await (await import("node:fs/promises")).readFile(new URL("../frontend/src/app/learning-card-enhancements.css", import.meta.url), "utf8");
+assert.match(learningBack, /className="learning-answer-source"/);
+assert.match(learningBack, /lang=\{exampleLanguage\}/);
 assert.match(learningCardStyles, /\.learning-meaning-source-note\s*\{/);
-assert.match(learningCardStyles, /\.example-source-label\s*\{/);
-assert.match(app, /lang=\{e\.meaningLanguage&&e\.meaningLanguage!==\"unknown\"\?e\.meaningLanguage:\"en\"\}/);
+assert.match(learningCardStyles, /\.learning-answer-source\s*\{/);
 
 console.log("Learner meaning provenance/review contract passed.");

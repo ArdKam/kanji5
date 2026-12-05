@@ -110,6 +110,13 @@
   .dictionary-stroke-order .stroke-order-stage{min-height:128px;}
   .dictionary-stroke-order .stroke-order-stage svg{width:min(170px,52vw);max-height:160px;}}
 
+.dictionary-stroke-order-heading{
+  margin:0;
+  color:var(--mute);
+  font-size:var(--text-sm);
+  font-weight:750;
+  line-height:1.35;
+}
 .dictionary-stroke-order-wrap{
   position:relative;
 }

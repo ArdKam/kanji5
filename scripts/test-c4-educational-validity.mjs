@@ -7,6 +7,7 @@ import { validateContextSentence, contentDifficulty } from "../v1.9-data-quality
 import { legacyEducationDefinition } from "../v2-domain-core.js";
 
 const app=fs.readFileSync("frontend/src/app/App.tsx","utf8");
+const dictionaryPage=fs.readFileSync("frontend/src/app/DictionaryPage.tsx","utf8");
 const kanjiCatalog=JSON.parse(fs.readFileSync("kanji-data.json","utf8")).kanji;
 const education=fs.readFileSync("v1.5-education-ui.js","utf8");
 const boundary=fs.readFileSync("v1.9-v2-boundary.js","utf8");
@@ -117,6 +118,6 @@ assert.match(audit,/Independent retrieval separated from reveal\/self-report/);
 const mnemonics=fs.readFileSync("frontend/src/app/prepared-mnemonic-core.js","utf8");
 assert.match(mnemonics,/source:\s*"curated"/);
 assert.match(mnemonics,/source:\s*"generated"/);
-assert.match(app,/data-mnemonic-source=\{preparedMnemonic.source\}/);
+assert.match(dictionaryPage,/data-mnemonic-source=\{prepared.source\}/);
 
 console.log("C4 educational validity regression contracts passed.");

@@ -50,7 +50,7 @@ assert.match(enhancementStyles, /\.learning-card-back \.learning-answer-layout\s
 assert.match(enhancementStyles, /overflow-y:\s*auto/);
 assert.match(enhancementStyles, /overscroll-behavior:\s*contain/);
 assert.match(enhancementStyles, /\.learning-card-back \.learning-back-footer/);
-assert.match(baseStyles, /\.stroke-order-controls \{[\s\S]*?grid-template-columns/);
+assert.match(baseStyles, /\.stroke-order-controls\s*\{[\s\S]*?grid-template-columns/);
 assert.ok(dictionaryStyles.includes(".dictionary-learning-reference-details"), "Dictionary detail styling must keep reviewed Learning references readable");
 
 assert.match(accessibilityE2E, /Dictionary Writing tab retains interactive stroke-order playback/);
