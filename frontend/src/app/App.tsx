@@ -309,7 +309,7 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
     sourceVersion:example.provenance.version,
     reviewStatus:example.reviewStatus
   }))??[];
-  const hasProgressiveReadings=readingTrackRows.length>0;
+  const hasProgressiveReadings=readingTrackRows.some(track=>track.unlocked);
   const hasReferenceInfo=referenceMeanings.length>0||referenceOn.length>0||referenceKun.length>0||hasProgressiveReadings;
   const [vocabularyExamples,setVocabularyExamples]=useState<Array<{word?:string;reading?:string;meaning?:string;meaningLanguage?:LearnerMeaningLanguage;source?:string;sourceVersion?:string|null;reviewStatus?:LearnerMeaningReviewStatus|"unknown"}>>([]);
   const [examplesResolved,setExamplesResolved]=useState(false);
