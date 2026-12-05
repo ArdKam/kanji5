@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ReadingTrackView } from "./engine";
 import { t, type Language } from "./i18n";
 
 export type LearningCardExample = {
@@ -24,6 +25,8 @@ export function LearningCardBack({
   onRetryExamples,
   onOpenDictionary,
   renderAudio,
+  progressiveReadings,
+  currentReadingTrackId,
 }: {
   character: string;
   language: Language;
@@ -39,6 +42,8 @@ export function LearningCardBack({
   onRetryExamples: () => void;
   onOpenDictionary: () => void;
   renderAudio: (value: string, label: string) => ReactNode;
+  progressiveReadings?: ReadingTrackView[];
+  currentReadingTrackId?: string|null;
 }) {
   const exampleLanguage = example?.meaningLanguage && example.meaningLanguage !== "unknown"
     ? example.meaningLanguage
@@ -65,20 +70,34 @@ export function LearningCardBack({
         </div>
       </section>
 
-      {(onReadings.length || kunReadings.length) ? (
-        <section className="learning-answer-readings" aria-label={t("readings", language)}>
-          {onReadings.length ? (
-            <div className="learning-answer-reading">
-              <span className="learning-answer-reading-label">{t("dictionaryOn", language)}</span>
-              <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{onReadings[0]}</bdi>
-            </div>
-          ) : null}
-          {kunReadings.length ? (
-            <div className="learning-answer-reading">
-              <span className="learning-answer-reading-label">{t("dictionaryKun", language)}</span>
-              <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{kunReadings[0]}</bdi>
-            </div>
-          ) : null}
+      {(progressiveReadings?.length || onReadings.length || kunReadings.length) ? (
+        <section className={"learning-answer-readings"+(progressiveReadings?.length?" is-progressive":"")} aria-label={t("readings", language)}>
+          {progressiveReadings?.length ? progressiveReadings.filter(track=>track.unlocked).map(track=>{
+            const isCurrent=track.id===currentReadingTrackId;
+            const reading=track.reading.replace(/[.\\-]/g,"");
+            const status=track.maintenanceAttention?t("masteryNeedsAttention",language):track.mastered?t("masteryMastered",language):isCurrent?t("readingCurrentTarget",language):t("masteryLearning",language);
+            const stateClass=track.maintenanceAttention?"needs-attention":track.mastered?"is-mastered":isCurrent?"is-current":"is-learning";
+            const typeLabel=track.readingType==="on"?t("dictionaryOn",language):track.readingType==="kun"?t("dictionaryKun",language):(language==="fa"?"خوانش ویژه":"Special");
+            return <div className={"learning-answer-reading-track "+stateClass} key={track.id} data-reading-track-id={track.id}>
+              <span className="learning-answer-reading-label">{typeLabel}</span>
+              <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{reading}</bdi>
+              <span className="learning-answer-reading-status">{status}</span>
+              {renderAudio(reading,t("playReading",language)+" "+reading)}
+            </div>;
+          }):<>
+            {onReadings.length ? (
+              <div className="learning-answer-reading">
+                <span className="learning-answer-reading-label">{t("dictionaryOn", language)}</span>
+                <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{onReadings[0]}</bdi>
+              </div>
+            ) : null}
+            {kunReadings.length ? (
+              <div className="learning-answer-reading">
+                <span className="learning-answer-reading-label">{t("dictionaryKun", language)}</span>
+                <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{kunReadings[0]}</bdi>
+              </div>
+            ) : null}
+          </>}
         </section>
       ) : null}
 
