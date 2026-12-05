@@ -297,13 +297,25 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
   const displayedKun=(learnerReadingModel.coreKun?.length?learnerReadingModel.coreKun:(card.kun??[])).map(v=>hiraganaReadings?toHiragana(v):v);
   const referenceOn=learnerReadingModel.referenceOn??[];
   const referenceKun=learnerReadingModel.referenceKun??[];
-  const hasReferenceInfo=referenceMeanings.length>0||referenceOn.length>0||referenceKun.length>0;
+  const readingProgression=card.readingProgression;
+  const readingTrackRows=(readingProgression?.tracks??[]).filter(track=>track.eligible);
+  const activeReadingTrack=readingProgression?.currentTrack??[...readingTrackRows].reverse().find(track=>track.mastered)??null;
+  const trackExamples=activeReadingTrack?.examples.map(example=>({
+    word:example.written,
+    reading:example.fullReading,
+    meaning:example.meaning,
+    meaningLanguage:"unknown" as const,
+    source:example.provenance.source,
+    sourceVersion:example.provenance.version,
+    reviewStatus:example.reviewStatus
+  }))??[];
+  const hasProgressiveReadings=readingTrackRows.length>0;
+  const hasReferenceInfo=referenceMeanings.length>0||referenceOn.length>0||referenceKun.length>0||hasProgressiveReadings;
   const [vocabularyExamples,setVocabularyExamples]=useState<Array<{word?:string;reading?:string;meaning?:string;meaningLanguage?:LearnerMeaningLanguage;source?:string;sourceVersion?:string|null;reviewStatus?:LearnerMeaningReviewStatus|"unknown"}>>([]);
   const [examplesResolved,setExamplesResolved]=useState(false);
   const [examplesError,setExamplesError]=useState(false);
   const [examplesRetryKey,setExamplesRetryKey]=useState(0);
   const [examplesExpanded,setExamplesExpanded]=useState(false);
-  const exampleCount=(vocabularyExamples.length>0?vocabularyExamples:(card.examples??[])).length;
   useEffect(()=>{
     let active=true;
     const directExamples=Array.isArray(card.examples)?card.examples:[];
@@ -332,7 +344,9 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
     });
     return ()=>{active=false};
   },[card.character,card.examples?.length,examplesRetryKey]);
-  const displayExamples=vocabularyExamples.length>0?vocabularyExamples:(card.examples??[]);
+  const fallbackExamples=vocabularyExamples.length>0?vocabularyExamples:(card.examples??[]);
+  const displayExamples=trackExamples.length?trackExamples:fallbackExamples;
+  const exampleCount=displayExamples.length;
   const visibleExamples=examplesExpanded?displayExamples:displayExamples.slice(0,4);
   const componentCount=visualStructureInfo?.available?visualStructureInfo.components.length:0;
   const mnemonicSupport=buildMnemonicSupport({
@@ -352,10 +366,10 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
   const mnemonicHintStage=getMnemonicHintStage(mnemonicHintContext);
   const mnemonicHintFocus=getMnemonicHintFocus(mnemonicHintContext);
   const mnemonicHintPlan=getMnemonicHintPlan(mnemonicHintStage,mnemonicHintFocus);
-  const readingCount=displayedOn.length+displayedKun.length;
+  const readingCount=hasProgressiveReadings?readingTrackRows.length:displayedOn.length+displayedKun.length;
   const densityScore=exampleCount*2+Math.min(readingCount,6)+Math.min(componentCount,4);
   const density=densityScore>=10?"dense":densityScore>=6?"compact":"comfortable";
-  const examplesLoading=!examplesResolved;
+  const examplesLoading=!examplesResolved&&trackExamples.length===0;
   const hasExamplesPage=true;
   const backPageCount=4;
   const [backPage,setBackPage]=useState(0);
@@ -517,7 +531,24 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
                     <div className="learning-back-detail-grid">
                       <section className="learning-back-readings-block" aria-label={t("readings")}>
                         <div className="readings-header"><span>{t("readings")}</span><button className="reading-toggle" type="button" aria-pressed={hiraganaReadings} onClick={()=>setHiraganaReadings(v=>!v)}>{hiraganaReadings?t("showKatakana"):t("showHiragana")}</button></div>
-                        <div className="readings learning-back-readings"><Reading title="On’yomi" values={displayedOn}/><Reading title="Kun’yomi" values={displayedKun}/></div>
+                        {hasProgressiveReadings?(
+                          <div className="reading-track-list" aria-label={t("readings")}>
+                            {readingTrackRows.filter(track=>track.unlocked).map(track=>{
+                              const isCurrent=track.id===readingProgression?.currentTrackId;
+                              const displayReading=(hiraganaReadings?toHiragana(track.reading):track.reading).replace(/[.\\-]/g,"");
+                              const statusLabel=track.maintenanceAttention?t("masteryNeedsAttention"):track.mastered?t("masteryMastered"):isCurrent?t("readingCurrentTarget"):t("masteryLearning");
+                              const statusClass=track.maintenanceAttention?"needs-attention":track.mastered?"is-mastered":isCurrent?"is-current":"is-learning";
+                              return <div className={"reading-track-row "+statusClass} key={track.id} data-reading-track-id={track.id}>
+                                <span className="reading-track-type">{track.readingType==="on"?"On’yomi":track.readingType==="kun"?"Kun’yomi":"Special"}</span>
+                                <strong className="reading-track-value" lang="ja" dir="ltr">{displayReading}</strong>
+                                <span className="reading-track-status">{statusLabel}</span>
+                                <Audio value={displayReading} label={t("playReading")+" "+displayReading}/>
+                              </div>;
+                            })}
+                          </div>
+                        ):(
+                          <div className="readings learning-back-readings"><Reading title="On’yomi" values={displayedOn}/><Reading title="Kun’yomi" values={displayedKun}/></div>
+                        )}
                       </section>
                       <div className="learning-back-support-column">
                         {examplesLoading?(
@@ -679,8 +710,8 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
           </div>
           <div className="dialog-grid learning-reference-info-grid">
             {referenceMeanings.length?<div className="stat-row"><span>{t("meaning")}</span><strong lang={meaningLanguage}>{referenceMeanings.join(" · ")}</strong></div>:null}
-            {referenceOn.length?<div className="stat-row"><span>On’yomi</span><strong lang="ja">{referenceOn.join(" · ")}</strong></div>:null}
-            {referenceKun.length?<div className="stat-row"><span>Kun’yomi</span><strong lang="ja">{referenceKun.join(" · ")}</strong></div>:null}
+            {hasProgressiveReadings&&(learnerReadingModel.coreOn?.length||referenceOn.length)?<div className="stat-row"><span>On’yomi</span><strong lang="ja">{[...(learnerReadingModel.coreOn??[]),...referenceOn].join(" · ")}</strong></div>:referenceOn.length?<div className="stat-row"><span>On’yomi</span><strong lang="ja">{referenceOn.join(" · ")}</strong></div>:null}
+            {hasProgressiveReadings&&(learnerReadingModel.coreKun?.length||referenceKun.length)?<div className="stat-row"><span>Kun’yomi</span><strong lang="ja">{[...(learnerReadingModel.coreKun??[]),...referenceKun].join(" · ")}</strong></div>:referenceKun.length?<div className="stat-row"><span>Kun’yomi</span><strong lang="ja">{referenceKun.join(" · ")}</strong></div>:null}
           </div>
         </dialog>
         {structureDialogOpen ? (
@@ -718,6 +749,7 @@ function Learning({card,snapshot,busy,onReveal,onRate}:{card:NonNullable<Snapsho
 function Reading({title,values}:{title:string;values:string[]}){return <div className="reading"><span>{title}</span><strong><bdi lang="ja" dir="ltr">{values.length?values.join(" · "):"—"}</bdi></strong>{values[0]?<Audio value={values[0]} label={t("playReading")+" "+title}/>:null}</div>}
 function Stimulus({ex}:{ex:NonNullable<Snapshot["exercise"]>}){
   const s=ex.stimulus??{};if(s.kind==="meaning")return <div className="stimulus meaning-stimulus"><small>{t("meaning")}</small><strong>{text(s.primary??ex.prompt)}</strong></div>;
+  if(s.kind==="reading-track-word")return <div className="stimulus text-stimulus reading-track-word-stimulus" lang="ja"><strong>{text(s.primary)}</strong>{s.translation?<small>{s.translation}</small>:null}</div>;
   if(s.kind==="masked-vocabulary")return <div className="stimulus text-stimulus" lang="ja"><strong>{text(s.primary)}</strong>{s.secondary?<span>{s.secondary}</span>:null}{s.translation?<small>{s.translation}</small>:null}</div>;
   if(s.kind==="masked-context")return <div className="stimulus context-stimulus" lang="ja" dir="ltr"><strong>{text(s.primary)}</strong>{s.translation?<small>{s.translation}</small>:null}</div>;
   if(s.kind==="vocabulary-intro")return <div className="stimulus text-stimulus content-intro-stimulus" lang="ja"><strong>{text(s.primary)}</strong>{s.secondary?<span>{s.secondary}</span>:null}{s.translation?<small>{s.translation}</small>:null}</div>;
