@@ -54,7 +54,8 @@ assert.match(baseStyles, /\.stroke-order-controls\s*\{[\s\S]*?grid-template-colu
 assert.ok(dictionaryStyles.includes(".dictionary-learning-reference-details"), "Dictionary detail styling must keep reviewed Learning references readable");
 
 assert.match(accessibilityE2E, /Dictionary Writing tab retains interactive stroke-order playback/);
-assert.match(accessibilityE2E, /\.stroke-order-controls button/);
+assert.match(accessibilityE2E, /const controls=panel\.locator\("\.stroke-order-controls"\)/);
+assert.match(accessibilityE2E, /controls\.locator\("button"\)/);
 assert.match(personalE2E, /personal mnemonic can be saved, edited, cleared, and survives a reload in Dictionary/);
 assert.match(personalE2E, /unsaved dictionary mnemonic drafts survive tab switches/);
 
