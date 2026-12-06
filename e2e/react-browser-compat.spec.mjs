@@ -17,6 +17,7 @@ test('browser-compat startup and core learning smoke', async ({ page }, testInfo
   await page.addInitScript(() => {
     for (const key of Object.keys(localStorage)) if (key.startsWith('kanji5-')) localStorage.removeItem(key);
     sessionStorage.clear();
+    localStorage.setItem('kanji5-ui-language', 'en');
   });
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30000 });
   const onboarding = page.locator('[data-testid="onboarding-flow"]');
@@ -40,12 +41,9 @@ test('browser-compat startup and core learning smoke', async ({ page }, testInfo
     throw new Error(testInfo.project.name + ' startup did not mount React or onboarding. diagnostics=' + diagnostics.slice(-24).join(' | ') + ' state=' + JSON.stringify(state) + ' Original=' + String(error));
   }
   if (await onboarding.isVisible().catch(() => false)) {
-    await onboarding.getByRole('button', { name: 'Set up my first session', exact: true }).click();
-    await onboarding.getByRole('button', { name: 'Continue', exact: true }).click();
-    await onboarding.getByRole('button', { name: /Start from the beginning/ }).click();
-    await onboarding.getByRole('button', { name: 'Continue', exact: true }).click();
-    await onboarding.getByRole('button', { name: 'Continue', exact: true }).click();
-    await onboarding.getByRole('button', { name: 'Continue as a guest', exact: true }).click();
+    // Use the supported one-tap guest path: it creates a real starter workload
+    // without relying on locale-sensitive setup wording or a test-only marker.
+    await onboarding.getByRole('button', { name: 'Start learning now', exact: true }).click();
     await onboarding.waitFor({ state: 'hidden', timeout: 15000 });
   }
   await expect(appShell).toBeVisible({ timeout: startupTimeout });
