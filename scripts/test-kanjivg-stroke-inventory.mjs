@@ -34,17 +34,7 @@ for (const asset of inventory.assets) {
 }
 assert.equal(totalBytes, inventory.sizeSummary.uncompressedBytes);
 assert.equal(totalBytes, 8656881);
-assert.equal(inventory.sizeSummary.gzipBytes, 3632549);
-assert.equal(inventory.sizeSummary.brotliBytes, 2853152);
-assert.equal(inventory.sizeSummary.compressedTransferMeasurement, "sum-of-individually-compressed-assets");
-assert.deepEqual(inventory.compressionMethod, {
-  scope: "Each SVG compressed independently; aggregate is the sum of resulting payload sizes.",
-  gzip: { algorithm: "gzip", level: 9, mtime: 0 },
-  brotli: { algorithm: "brotli", quality: 11 },
-  excludes: [
-    "HTTP response headers",
-    "CDN-specific dynamic compression and transfer behavior",
-    "Cache Storage overhead",
-  ],
-});
-console.log("Pinned KanjiVG Jōyō inventory contract passed (2,136/2,136; 8,656,881 raw; gzip 3,632,549; Brotli 2,853,152 bytes).");
+assert.equal(inventory.sizeSummary.gzipBytes, null, "Compressed transfer must remain explicitly unmeasured.");
+assert.equal(inventory.sizeSummary.brotliBytes, null, "Compressed transfer must remain explicitly unmeasured.");
+assert.equal(inventory.sizeSummary.compressedTransferMeasurement, "not-measured");
+console.log("Pinned KanjiVG Jōyō inventory contract passed (2,136/2,136; 8,656,881 raw bytes; compression not measured).");
