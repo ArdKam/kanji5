@@ -28,7 +28,12 @@ function absoluteResourceUrl(resource){
   }
   return url;
 }
-function validateResourceManifest(manifest){
+async function resourceSha256(value){
+  const bytes=new TextEncoder().encode(String(value));
+  const digest=await self.crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),item=>item.toString(16).padStart(2,'0')).join('');
+}
+async function validateResourceManifest(manifest){
   if(!manifest||typeof manifest!=='object'||manifest.schemaVersion!==1||!Array.isArray(manifest.packs)||!manifest.packs.length){
     throw new Error('SW_RESOURCE_MANIFEST_INVALID');
   }
@@ -60,6 +65,30 @@ function validateResourceManifest(manifest){
   if(!manifest.packs.some(pack=>pack.id==='core-kanji'&&pack.requiredForStartup)){
     throw new Error('SW_RESOURCE_CORE_KANJI_PACK_MISSING');
   }
+  for(const file of MANAGED_RESOURCE_FILES){
+    const expected=new URL('./'+file,self.location.href).href;
+    if(!urls.has(expected))throw new Error('SW_RESOURCE_REQUIRED_FILE_MISSING:'+file);
+  }
+  for(const pack of manifest.packs){
+    const versionInput=pack.resources.map(resource=>({
+      url:resource.url,
+      sizeBytes:resource.sizeBytes,
+      sha256:resource.sha256,
+      contentType:resource.contentType,
+    }));
+    if(await resourceSha256(JSON.stringify(versionInput))!==pack.version){
+      throw new Error('SW_RESOURCE_PACK_VERSION_MISMATCH:'+pack.id);
+    }
+  }
+  const manifestCore={
+    schemaVersion:manifest.schemaVersion,
+    appVersion:manifest.appVersion,
+    dataset:manifest.dataset,
+    packs:manifest.packs,
+  };
+  if(await resourceSha256(JSON.stringify(manifestCore))!==manifest.manifestVersion){
+    throw new Error('SW_RESOURCE_MANIFEST_VERSION_MISMATCH');
+  }
   return manifest;
 }
 async function resourceResponseMatches(response,resource){
@@ -74,7 +103,7 @@ async function resourceResponseMatches(response,resource){
 async function stageResourcePacks(){
   const response=await fetch(RESOURCE_MANIFEST_URL,{cache:'no-store'});
   if(!response.ok)throw new Error('SW_RESOURCE_MANIFEST_FETCH_FAILED:'+response.status);
-  const manifest=validateResourceManifest(await response.clone().json());
+  const manifest=await validateResourceManifest(await response.clone().json());
   const state={schemaVersion:1,manifestVersion:manifest.manifestVersion,appVersion:manifest.appVersion,dataset:manifest.dataset||null,packs:[],resources:[]};
   for(const pack of manifest.packs.filter(item=>item.requiredForStartup)){
     const cacheName=resourcePackCacheName(pack);
