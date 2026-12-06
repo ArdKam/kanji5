@@ -785,3 +785,109 @@ test('Reading Lab keeps a compact empty state and one continuous reader scroll s
   expect(await lab.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
   await expect(lab.locator('.reading-lab-sentence-list')).toHaveCSS('overflow-y','visible');
 });
+
+
+test('Learning Card and Dictionary audio use a Japanese voice and stop stale playback', async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls = [];
+    const listeners = new Set();
+    let voices = [
+      { name: "Test English", lang: "en-US", default: true },
+      { name: "Test Japanese", lang: "ja-JP", default: false },
+    ];
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        getVoices: () => voices,
+        addEventListener: (type, listener) => { if (type === "voiceschanged") listeners.add(listener); },
+        removeEventListener: (type, listener) => { if (type === "voiceschanged") listeners.delete(listener); },
+        cancel: () => calls.push({ type: "cancel" }),
+        speak: utterance => {
+          window.__KANJI5_LAST_UTTERANCE__ = utterance;
+          calls.push({
+            type: "speak",
+            text: utterance.text,
+            lang: utterance.lang,
+            voiceName: utterance.voice?.name || "",
+            voiceLang: utterance.voice?.lang || "",
+          });
+        },
+      },
+    });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      configurable: true,
+      writable: true,
+      value: class {
+        constructor(text) { this.text = text; this.lang = ""; this.rate = 1; this.voice = null; this.onend = null; this.onerror = null; }
+      },
+    });
+    window.__KANJI5_SPEECH_CALLS__ = calls;
+    window.__KANJI5_SET_VOICES__ = nextVoices => {
+      voices = nextVoices;
+      for (const listener of listeners) listener(new Event("voiceschanged"));
+    };
+  });
+
+  await clean(page);
+  await enterLearning(page);
+  const card = page.locator("#root .learning-card");
+  const character = (await card.locator(".learning-card-front .kanji-display").textContent())?.trim() || "";
+  const frontAudio = card.locator(".learning-card-front .audio-button");
+  await expect(frontAudio).toBeEnabled();
+  await frontAudio.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => page.evaluate(() => window.__KANJI5_LAST_UTTERANCE__?.text || "")).toBe(character);
+  const frontVoice = await page.evaluate(() => ({
+    lang: window.__KANJI5_LAST_UTTERANCE__?.lang || "",
+    name: window.__KANJI5_LAST_UTTERANCE__?.voice?.name || "",
+    voiceLang: window.__KANJI5_LAST_UTTERANCE__?.voice?.lang || "",
+  }));
+  expect(frontVoice).toEqual({ lang: "ja-JP", name: "Test Japanese", voiceLang: "ja-JP" });
+
+  await card.locator(".learning-card-front .button.primary.wide").click();
+  await expect(card).toHaveClass(/is-revealed/);
+  const afterFlipCalls = await page.evaluate(() => window.__KANJI5_SPEECH_CALLS__ || []);
+  expect(afterFlipCalls.some(call => call.type === "cancel")).toBe(true);
+
+  const readings = card.locator(".learning-card-back .learning-answer-readings .audio-button");
+  await expect(readings.first()).toBeEnabled();
+  const readingValue = await readings.first().evaluate(element => {
+    const row = element.closest(".learning-answer-reading");
+    return row?.querySelector(".learning-answer-reading-value")?.textContent?.trim() || "";
+  });
+  await readings.first().click();
+  const readingVoice = await page.evaluate(() => ({
+    text: window.__KANJI5_LAST_UTTERANCE__?.text || "",
+    lang: window.__KANJI5_LAST_UTTERANCE__?.lang || "",
+    voiceLang: window.__KANJI5_LAST_UTTERANCE__?.voice?.lang || "",
+  }));
+  expect(readingVoice).toEqual({ text: readingValue, lang: "ja-JP", voiceLang: "ja-JP" });
+
+  await card.locator(".learning-answer-dictionary-link").click();
+  const dictionary = page.locator(".dictionary-card-dialog:visible");
+  await expect(dictionary).toBeVisible({ timeout: 10000 });
+  const dictionaryItems = dictionary.locator(".dictionary-reading-item");
+  await expect(dictionaryItems.first()).toBeVisible();
+  for (const item of await dictionaryItems.all()) {
+    await expect(item.locator(".dictionary-audio-button")).toHaveCount(1);
+    const displayed = (await item.locator("bdi").textContent())?.trim() || "";
+    await item.locator(".dictionary-audio-button").click();
+    const utterance = await page.evaluate(() => ({
+      text: window.__KANJI5_LAST_UTTERANCE__?.text || "",
+      lang: window.__KANJI5_LAST_UTTERANCE__?.lang || "",
+      voiceLang: window.__KANJI5_LAST_UTTERANCE__?.voice?.lang || "",
+    }));
+    expect(utterance).toEqual({ text: displayed, lang: "ja-JP", voiceLang: "ja-JP" });
+  }
+
+  await page.evaluate(() => window.__KANJI5_SET_VOICES__([{ name: "Test English", lang: "en-US", default: true }]));
+  await expect(dictionary.locator(".dictionary-audio-button").first()).toBeDisabled();
+  await expect(dictionary.locator(".dictionary-audio-button").first()).toHaveAttribute("aria-label", "صدا در دسترس نیست");
+
+  await page.evaluate(() => window.__KANJI5_SET_VOICES__([{ name: "Test Japanese", lang: "ja-JP", default: true }]));
+  await expect(dictionary.locator(".dictionary-audio-button").first()).toBeEnabled();
+  await page.evaluate(() => { window.__KANJI5_SPEECH_CALLS__ = []; });
+  await page.locator(".dictionary-card-nav-next").click();
+  await expect(dictionary.locator("#dictionary-card-title")).not.toHaveText(character);
+  expect(await page.evaluate(() => window.__KANJI5_SPEECH_CALLS__)).toEqual(expect.arrayContaining([expect.objectContaining({ type: "cancel" })]));
+});
