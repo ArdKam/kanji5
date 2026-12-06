@@ -35,6 +35,9 @@ const buildDependentTests=new Set([
   'test-v2-v18-parity.mjs',
 ]);
 
+const manifestBuild=spawnSync(process.execPath,[path.join(root,'scripts','build-resource-manifest.mjs')],{cwd:root,stdio:'inherit'});
+if(manifestBuild.status!==0)throw new Error('Failed to generate the deterministic local resource manifest.');
+
 const scripts=allScripts.filter(name=>!retiredTests.has(name)&&!buildDependentTests.has(name));
 
 
