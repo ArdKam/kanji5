@@ -44,4 +44,5 @@ assert.ok(back.includes("renderAudio(spokenReading(kunReadings[0])"));
 assert.ok(styles.includes(".learning-answer-reading > .audio-button"));
 assert.ok(styles.includes('"identity identity"'));
 assert.ok(styles.includes('"readings example"'));
+assert.ok(styles.includes("align-self: start;"));
 assert.ok(styles.includes('"dictionary dictionary"'));
