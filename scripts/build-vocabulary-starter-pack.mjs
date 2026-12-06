@@ -138,6 +138,8 @@ function toVocabularyEntry(word, selection, dictionary) {
 
   return {
     ...normalized,
+    partOfSpeech: partOfSpeechLabels,
+    partOfSpeechCodes: posCodes,
     level: selection.level,
     levelBasis: 'Rinemi curriculum estimate; not an official JLPT vocabulary list',
     common: Boolean(selectedKanji?.common || selectedKana.common),
