@@ -323,6 +323,7 @@ test("long vocabulary words, readings and glosses wrap within the Learning Card"
   await card.locator(".learning-card-front .button.primary.wide").click();
   await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
   const row = card.locator(".learning-answer-example-row");
+  const longGloss = "A deliberately long example gloss used to verify that Japanese vocabulary, kana readings, and English meanings wrap without clipping or pushing the audio control outside the card.";
   await expect(card.locator(".learning-answer-example-word")).toHaveText("非常に長い語彙の例を表示するためのテスト" + character, { timeout: 15000 });
   await expect(card.locator(".learning-answer-example-reading")).toHaveText("ひじょうにながいごいのれいをひょうじするためのてすと");
   const dimensions = await row.evaluate(element => ({
@@ -335,6 +336,14 @@ test("long vocabulary words, readings and glosses wrap within the Learning Card"
   expect(dimensions.audio).not.toBeNull();
   expect(dimensions.audio.x).toBeGreaterThanOrEqual(dimensions.bounds.x);
   expect(dimensions.audio.right).toBeLessThanOrEqual(dimensions.bounds.right + 1);
+
+  const meaning = card.locator(".learning-answer-example-meaning");
+  await expect(meaning).toHaveText(longGloss);
+  const meaningDimensions = await meaning.evaluate(element => ({
+    width: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(meaningDimensions.scrollWidth).toBeLessThanOrEqual(meaningDimensions.width + 1);
 });
 test("Good keeps the existing rating and session-feedback flow", async ({ page }) => {
   const card = await revealLearningCard(page, "en");
