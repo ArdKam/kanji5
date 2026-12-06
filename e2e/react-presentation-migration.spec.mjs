@@ -886,7 +886,7 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
 
   await page.evaluate(() => window.__KANJI5_SET_VOICES__([{ name: "Test English", lang: "en-US", default: true }]));
   await expect(dictionary.locator(".dictionary-audio-button").first()).toBeDisabled();
-  await expect(dictionary.locator(".dictionary-audio-button").first()).toHaveAttribute("aria-label", "صدا در دسترس نیست");
+  await expect(dictionary.locator(".dictionary-audio-button").first()).toHaveAttribute("aria-label", "صدا در این مرورگر در دسترس نیست");
 
   await page.evaluate(() => window.__KANJI5_SET_VOICES__([{ name: "Test Japanese", lang: "ja-JP", default: true }]));
   await expect(dictionary.locator(".dictionary-audio-button").first()).toBeEnabled();
