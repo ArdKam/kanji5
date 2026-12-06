@@ -38,7 +38,13 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload in 
   const { dialog, editor } = await openFirstKanjiMnemonic(page);
 
   await editor.fill("A student learning under a roof.");
-  await dialog.getByRole("button", { name: "Save mnemonic", exact: true }).click();
+  const saveButton = dialog.getByRole("button", { name: "Save mnemonic", exact: true });
+  await expect(saveButton).toBeEnabled();
+  // The saved-mnemonic read may resolve after the editor opens; it must not replace this draft.
+  await page.waitForTimeout(500);
+  await expect(editor).toHaveValue("A student learning under a roof.");
+  await expect(saveButton).toBeEnabled();
+  await saveButton.click();
   await expect(editor).toHaveValue("A student learning under a roof.");
 
   await page.reload();
