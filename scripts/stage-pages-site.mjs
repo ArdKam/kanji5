@@ -19,6 +19,7 @@ const required=new Set([
   "vendor/supabase-js-2.117.2.js",
   ...shell.filter(item=>item!=="./").map(item=>String(item).replace(/^\.\//,""))
 ]);
+required.add("resources/manifest.json");
 required.add("react-dist");
 
 function copy(relative){
