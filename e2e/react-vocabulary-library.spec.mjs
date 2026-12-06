@@ -28,6 +28,11 @@ test("Vocabulary Library searches, retrieves readings, and persists evidence thr
   const library = await openVocabulary(page);
   await expect(library.locator(".vocabulary-row").first()).toBeVisible({ timeout: 20000 });
   await expect(library).toContainText("JMdict");
+  const undersized = await library.locator("button:visible").evaluateAll(nodes => nodes.map(node => ({
+    label: node.getAttribute("aria-label") || (node.textContent || "").trim(),
+    height: node.getBoundingClientRect().height,
+  })).filter(button => button.height < 44));
+  expect(undersized, JSON.stringify(undersized)).toEqual([]);
 
   const search = library.locator(".vocabulary-search input");
   await search.fill("school");
