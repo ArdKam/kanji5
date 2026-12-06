@@ -71,15 +71,17 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
   const [mnemonicBusy, setMnemonicBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [mnemonicSupport, setMnemonicSupport] = useState<MnemonicSupport | null>(null);
-  const userDraftChangedRef = useRef(false);
+  const userDraftChangedCharacterRef = useRef<string | null>(null);
+  if (userDraftChangedCharacterRef.current !== item.character) {
+    userDraftChangedCharacterRef.current = null;
+  }
   const updateDraftFromUser = (value: string) => {
-    userDraftChangedRef.current = true;
+    userDraftChangedCharacterRef.current = item.character;
     onDraftChange(value);
   };
 
   useEffect(() => {
     let active = true;
-    userDraftChangedRef.current = false;
     setSuggestion(null);
     setPersonalMnemonic("");
     setMnemonicSupport(null);
@@ -106,7 +108,7 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
         setMnemonicSupport(buildMnemonicSupport({ ...supportInput, examples: [] }));
         const text = String(saved?.text ?? "");
         setPersonalMnemonic(text);
-        if (draft === undefined && !userDraftChangedRef.current) onDraftChange(text);
+        if (draft === undefined && userDraftChangedCharacterRef.current !== item.character) onDraftChange(text);
         void getVocabulary(item.character).then(vocabulary => {
           if (active) setMnemonicSupport(buildMnemonicSupport({
             ...supportInput,
