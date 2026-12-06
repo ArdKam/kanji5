@@ -685,7 +685,12 @@ test('Reading Lab persists sentence notes, reuses exact translation matches, and
   const lab=dialog.locator('.reading-lab');
   await lab.locator('textarea').fill(sentence);
   const sentenceRow=lab.locator('.reading-lab-reader-sentence').first();
-  await sentenceRow.getByRole('button',{name:'ترجمهٔ جمله',exact:true}).click();
+  const comprehensionAttempt=sentenceRow.getByRole('button',{name:'اول تلاش کردم بفهمم',exact:true});
+  const translationAction=sentenceRow.getByRole('button',{name:'ترجمهٔ جمله',exact:true});
+  await expect(translationAction).toBeDisabled();
+  await comprehensionAttempt.click();
+  await expect(translationAction).toBeEnabled();
+  await translationAction.click();
   await expect(sentenceRow.locator('.reading-lab-sentence-translation')).toContainText('Today I am a student.');
   await sentenceRow.getByRole('button',{name:'یادداشت',exact:true}).click();
   await sentenceRow.locator('.reading-lab-annotation-editor textarea').fill('یادداشت: 学生 در اینجا یعنی دانش‌آموز.');

@@ -190,3 +190,12 @@ jobs:
 
       - name: Run live GitHub Pages offline and core-product E2E
         run: node scripts/verify-live-pages-e2e.mjs
+
+      - name: Upload live Learning Card screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-learning-card-${{ github.run_id }}
+          path: ${{ runner.temp }}/live-learning-card-back-*.png
+          if-no-files-found: warn
+          retention-days: 14
