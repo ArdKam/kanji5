@@ -91,8 +91,6 @@ jobs:
       - name: Run engine-to-React boundary gate
         run: npx playwright test --timeout=20000 --retries=0 e2e/react-engine-boundary-gate.spec.mjs
 
-      - name: Generate versioned GitHub Pages resource manifest
-        run: node scripts/build-resource-manifest.mjs
       - name: Stage production GitHub Pages site
         run: node scripts/stage-pages-site.mjs
 
