@@ -143,6 +143,7 @@ test("single-surface layout and rating targets stay usable across compact themes
     { language: "fa", theme: "light", viewport: { width: 360, height: 640 } },
     { language: "fa", theme: "dark", viewport: { width: 390, height: 844 } },
     { language: "en", theme: "dark", viewport: { width: 844, height: 390 } },
+    { language: "en", theme: "light", viewport: { width: 1280, height: 720 } },
   ];
 
   for (const scenario of scenarios) {
@@ -164,6 +165,22 @@ test("single-surface layout and rating targets stay usable across compact themes
       await page.waitForTimeout(520);
       await expect(card.locator(".learning-answer-layout")).toBeVisible();
       await assertCardBounds(card, scenario.viewport);
+
+      const footerGeometry = await card.locator(".learning-card-back").evaluate(face => {
+        const faceRect = face.getBoundingClientRect();
+        const paddingBottom = Number.parseFloat(getComputedStyle(face).paddingBottom) || 0;
+        const safeContentBottom = faceRect.bottom - paddingBottom;
+        const buttons = Array.from(face.querySelectorAll(".learning-back-footer .rating-grid .rating")).map(button => {
+          const rect = button.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom };
+        });
+        return { safeContentBottom, buttons };
+      });
+      expect(footerGeometry.buttons).toHaveLength(4);
+      for (const button of footerGeometry.buttons) {
+        expect(button.top).toBeGreaterThanOrEqual(0);
+        expect(button.bottom).toBeLessThanOrEqual(footerGeometry.safeContentBottom + 1);
+      }
 
       const ratings = card.locator(".learning-back-footer .rating-grid .rating");
       await expect(ratings).toHaveCount(4);
