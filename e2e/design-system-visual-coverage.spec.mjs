@@ -255,13 +255,34 @@ test("visual coverage: single-surface Learning back and Dictionary detail destin
     await audit.capture("learning-back-single-surface-desktop-light");
 
     for (const viewport of [
-      { width: 390, height: 844, label: "mobile-light" },
-      { width: 320, height: 740, label: "320px-light" },
-      { width: 844, height: 390, label: "landscape-light" },
+      { width: 320, height: 640, label: "320x640-light" },
+      { width: 360, height: 640, label: "360x640-light" },
+      { width: 390, height: 844, label: "390x844-light" },
+      { width: 844, height: 390, label: "844x390-light" },
+      { width: 1366, height: 768, label: "1366x768-light" },
+      { width: 1440, height: 900, label: "1440x900-light" },
     ]) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await expect(card.locator(".learning-answer-layout")).toBeVisible();
+      await expect(card.locator(".learning-back-footer .rating-grid .rating")).toHaveCount(4);
       await audit.capture("learning-back-single-surface-" + viewport.label);
+
+      if (viewport.width === 844 && viewport.height === 390) {
+        const ratingGrid = card.locator(".learning-back-footer .rating-grid");
+        await ratingGrid.evaluate(element => element.scrollIntoView({
+          block: "center",
+          inline: "nearest",
+          behavior: "instant",
+        }));
+        const [ratingBounds, navigationBounds] = await Promise.all([
+          ratingGrid.boundingBox(),
+          page.locator(".experience-nav").boundingBox(),
+        ]);
+        expect(ratingBounds).not.toBeNull();
+        expect(navigationBounds).not.toBeNull();
+        expect(ratingBounds.y + ratingBounds.height).toBeLessThan(navigationBounds.y - 4);
+        await audit.capture("learning-back-ratings-scrolled-above-navigation-844x390-light");
+      }
     }
 
     await page.locator(".learning-answer-dictionary-link").click();
@@ -310,14 +331,16 @@ test("visual coverage: simplified Learning back across themes, breakpoints and r
     await audit.capture("learning-back-single-surface-desktop-persian-dark");
 
     for (const viewport of [
-      { width: 390, height: 844, label: "mobile-390" },
-      { width: 360, height: 640, label: "mobile-360" },
-      { width: 320, height: 740, label: "mobile-320" },
-      { width: 844, height: 390, label: "landscape" },
+      { width: 320, height: 640, label: "320x640" },
+      { width: 360, height: 640, label: "360x640" },
+      { width: 390, height: 844, label: "390x844" },
+      { width: 844, height: 390, label: "844x390" },
+      { width: 1366, height: 768, label: "1366x768" },
+      { width: 1440, height: 900, label: "1440x900" },
     ]) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await expect(card.locator(".learning-answer-layout")).toBeVisible();
-      await expect(card.locator(".learning-back-footer .rating-grid")).toBeVisible();
+      await expect(card.locator(".learning-back-footer .rating-grid .rating")).toHaveCount(4);
       await audit.capture("learning-back-single-surface-" + viewport.label + "-persian-dark");
     }
 
