@@ -416,6 +416,6 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
           <p className="vocabulary-footer">{pack.source.attribution} · {pack.source.license}</p>
         </>
       ) : null}
-    </main>
+    </section>
   );
 }
