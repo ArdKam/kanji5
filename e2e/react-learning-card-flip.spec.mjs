@@ -110,6 +110,8 @@ test("back is one focused answer surface with meaning, readings, one example and
   await expect(card.locator(".learning-answer-example")).toBeVisible();
   await expect(card.locator(".learning-answer-example-word")).toBeVisible({ timeout: 10000 });
   await expect(card.locator(".learning-answer-example-row .audio-button")).toBeVisible();
+  await expect(card.locator(".learning-answer-readings .audio-button").first()).toBeVisible();
+  await expect(card.locator(".learning-answer-readings .audio-button").first()).toHaveAttribute("aria-label", /Play reading/);
   await expect(card.locator(".learning-answer-dictionary-link")).toHaveText(/Explore full kanji entry/);
   await expect(card.locator(".learning-back-page, .learning-back-pager-shell, .learning-back-page-nav")).toHaveCount(0);
   await expect(card.locator(".mnemonic-tool, .stroke-page, .kanji-structure-preview")).toHaveCount(0);
@@ -139,11 +141,12 @@ test("Dictionary handoff opens the exact current kanji and its detailed sections
 
 test("single-surface layout and rating targets stay usable across compact themes and viewports", async ({ browser }) => {
   const scenarios = [
-    { language: "en", theme: "light", viewport: { width: 320, height: 740 } },
+    { language: "en", theme: "light", viewport: { width: 320, height: 640 } },
     { language: "fa", theme: "light", viewport: { width: 360, height: 640 } },
     { language: "fa", theme: "dark", viewport: { width: 390, height: 844 } },
     { language: "en", theme: "dark", viewport: { width: 844, height: 390 } },
-    { language: "en", theme: "light", viewport: { width: 1280, height: 720 } },
+    { language: "en", theme: "light", viewport: { width: 1366, height: 768 } },
+    { language: "fa", theme: "light", viewport: { width: 1440, height: 900 } },
   ];
 
   for (const scenario of scenarios) {
@@ -156,7 +159,7 @@ test("single-surface layout and rating targets stay usable across compact themes
       }, scenario);
       const page = await context.newPage();
       await routeExamples(page, 3);
-      await page.emulateMedia({ colorScheme: scenario.theme });
+      await page.emulateMedia({ colorScheme: scenario.theme, reducedMotion: "reduce" });
       await page.goto("/");
       await enterLearning(page);
       const card = page.locator("#root .learning-card");
@@ -194,10 +197,23 @@ test("single-surface layout and rating targets stay usable across compact themes
         expect(target.left).toBeGreaterThanOrEqual(0);
         expect(target.right).toBeLessThanOrEqual(scenario.viewport.width);
       }
+      const ratingGrid = card.locator(".learning-back-footer .rating-grid");
+      await ratingGrid.evaluate(element => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+      const [ratingGridBounds, navigationBounds] = await Promise.all([
+        ratingGrid.boundingBox(),
+        page.locator(".experience-nav").boundingBox(),
+      ]);
+      expect(ratingGridBounds).not.toBeNull();
+      expect(navigationBounds).not.toBeNull();
+      expect(ratingGridBounds.y).toBeGreaterThanOrEqual(0);
+      expect(ratingGridBounds.y + ratingGridBounds.height).toBeLessThan(navigationBounds.y - 4);
+
       await ratings.nth(0).focus();
       await expect(ratings.nth(0)).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(ratings.nth(1)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".session-feedback")).toBeVisible({ timeout: 10000 });
     } finally {
       await context.close();
     }
@@ -255,6 +271,55 @@ test("vocabulary failure and empty results have distinct states and retry withou
     "No vocabulary example is available for this kanji.",
     { timeout: 10000 }
   );
+});
+
+
+test("all four FSRS rating choices remain operable", async ({ browser }) => {
+  for (const rating of ["again", "hard", "good", "easy"]) {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      const page = await context.newPage();
+      await routeExamples(page, 3);
+      const card = await revealLearningCard(page, "en", "light");
+      await card.locator(".learning-back-footer .rating-" + rating).click();
+      await expect(page.locator(".session-feedback")).toBeVisible({ timeout: 15000 });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("long vocabulary words, readings and glosses wrap within the Learning Card", async ({ page }) => {
+  await page.route("https://kanjiapi.dev/v1/words/**", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify([{
+        variants: [{
+          written: "非常に長い語彙の例を表示するためのテスト",
+          pronounced: "ひじょうにながいごいのれいをひょうじするためのてすと",
+        }],
+        meanings: [{
+          glosses: ["A deliberately long example gloss used to verify that Japanese vocabulary, kana readings, and English meanings wrap without clipping or pushing the audio control outside the card."],
+        }],
+      }]),
+    });
+  });
+  const card = await revealLearningCard(page, "en", "light");
+  const row = card.locator(".learning-answer-example-row");
+  await expect(card.locator(".learning-answer-example-word")).toHaveText("非常に長い語彙の例を表示するためのテスト");
+  await expect(card.locator(".learning-answer-example-reading")).toHaveText("ひじょうにながいごいのれいをひょうじするためのてすと");
+  const dimensions = await row.evaluate(element => ({
+    width: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    bounds: element.getBoundingClientRect().toJSON(),
+    audio: element.querySelector(".audio-button")?.getBoundingClientRect().toJSON() ?? null,
+  }));
+  expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width + 1);
+  expect(dimensions.audio).not.toBeNull();
+  expect(dimensions.audio.x).toBeGreaterThanOrEqual(dimensions.bounds.x);
+  expect(dimensions.audio.right).toBeLessThanOrEqual(dimensions.bounds.right + 1);
 });
 
 test("Good keeps the existing rating and session-feedback flow", async ({ page }) => {
