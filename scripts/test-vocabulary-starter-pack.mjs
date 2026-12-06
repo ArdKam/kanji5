@@ -24,6 +24,8 @@ assert.equal(pack.entries.length, 1);
 assert.equal(pack.entries[0].written, '学校');
 assert.equal(pack.entries[0].reading, 'がっこう');
 assert.equal(pack.entries[0].sourceId, '1000000');
+assert.equal(pack.entries[0].provenance.sourceId, '1000000');
+assert.match(pack.entries[0].contentId, /1000000:学校:がっこう/);
 assert.equal(pack.entries[0].glosses[0], 'school');
 assert.equal(pack.entries[0].partOfSpeech[0], 'n');
 assert.equal(pack.entries[0].partOfSpeechLabels[0].label, 'noun (common)');
@@ -37,6 +39,50 @@ assert.throws(
   () => buildVocabularyPack(fixture, [{ written: '学生', reading: 'がくせい', level: 'N5' }]),
   /VOCABULARY_SELECTION_MISSING/
 );
+
+const invalidKanaScope = {
+  ...fixture,
+  words: [{
+    ...fixture.words[0],
+    kana: [{ common: true, text: 'がっこう', tags: [], appliesToKanji: [] }],
+  }],
+};
+assert.throws(
+  () => buildVocabularyPack(invalidKanaScope, [{ written: '学校', reading: 'がっこう', level: 'N5' }]),
+  /VOCABULARY_SELECTION_INVALID/
+);
+
+const sharedFormCandidates = {
+  ...fixture,
+  words: [
+    { ...fixture.words[0], id: 'bad-first', kana: [{ common: true, text: 'がっこう', tags: [], appliesToKanji: [] }] },
+    fixture.words[0],
+  ],
+};
+assert.equal(
+  buildVocabularyPack(sharedFormCandidates, [{ written: '学校', reading: 'がっこう', level: 'N5' }]).entries[0].sourceId,
+  '1000000',
+);
+
+const kanaOnlyFixture = {
+  ...fixture,
+  words: [{
+    id: '1000001',
+    kanji: [{ common: false, text: '此れ', tags: [] }],
+    kana: [{ common: true, text: 'これ', tags: [], appliesToKanji: ['此れ'] }],
+    sense: [{
+      partOfSpeech: ['pn'],
+      appliesToKanji: ['此れ'],
+      appliesToKana: ['これ'],
+      gloss: [{ lang: 'eng', text: 'this', type: null }],
+    }],
+  }],
+};
+const kanaOnlyPack = buildVocabularyPack(kanaOnlyFixture, [{ written: 'これ', reading: 'これ', level: 'N5' }]);
+assert.equal(kanaOnlyPack.entries[0].written, 'これ');
+assert.equal(kanaOnlyPack.entries[0].reading, 'これ');
+assert.equal(kanaOnlyPack.entries[0].glosses[0], 'this');
+
 
 function tarFile(name, value) {
   const body = Buffer.from(JSON.stringify(value));
