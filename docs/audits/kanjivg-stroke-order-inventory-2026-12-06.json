@@ -22,9 +22,9 @@
     "medianUncompressedBytes": 4033,
     "minimumUncompressedBytes": 1906,
     "maximumUncompressedBytes": 7568,
-    "gzipBytes": null,
-    "brotliBytes": null,
-    "compressedTransferMeasurement": "not-measured"
+    "gzipBytes": 3632549,
+    "brotliBytes": 2853152,
+    "compressedTransferMeasurement": "sum-of-individually-compressed-assets"
   },
   "assets": [
     {
@@ -14979,5 +14979,22 @@
       "upstreamBytes": 2892,
       "gitBlobSha": "c762f4c5925e7cac5aa16e1876a9b6c2313dc40f"
     }
-  ]
+  ],
+  "compressionMethod": {
+    "scope": "Each SVG compressed independently; aggregate is the sum of resulting payload sizes.",
+    "gzip": {
+      "algorithm": "gzip",
+      "level": 9,
+      "mtime": 0
+    },
+    "brotli": {
+      "algorithm": "brotli",
+      "quality": 11
+    },
+    "excludes": [
+      "HTTP response headers",
+      "CDN-specific dynamic compression and transfer behavior",
+      "Cache Storage overhead"
+    ]
+  }
 }
