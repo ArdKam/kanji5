@@ -147,6 +147,7 @@ function toVocabularyEntry(word, selection, dictionary) {
     partOfSpeech: posCodes,
     partOfSpeechLabels,
     sourceId: String(word.id),
+    provenance: { ...normalized.provenance, sourceId: String(word.id) },
     level: selection.level,
     levelBasis: 'Rinemi curriculum estimate; not an official JLPT vocabulary list',
     common: Boolean(selectedKanji?.common || selectedKana.common),
