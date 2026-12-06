@@ -1419,7 +1419,7 @@
     grid-area: readings;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    align-self: stretch;
+    align-self: start;
     gap: 8px;
     padding: 10px;
     border: 1px solid var(--line-soft);
