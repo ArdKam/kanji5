@@ -1,6 +1,5 @@
 const BUILD_ID='__KANJI5_BUILD_ID__';
 const CACHE='kanji5-shell-v'+BUILD_ID;
-const DATA_CACHE='kanji5-data-v26';
 const API_CACHE='kanji5-api-v15';
 const SHELL=["./","./index.html","./startup-shell.css","./app-bootstrap.js","./legacy-loader.js","./theme-bootstrap.js","./v2-storage-core.js","./v2-observability.js","./react-entry.js","./manifest.webmanifest","./icon.svg","./icon-192.svg","./icon-512.svg","./rinemi-logo.svg","./rinemi-logo-dark.svg","./rinemi-logo-mono.svg","./rinemi-mark.svg","./v1.3-p0.js","./v1.4-education-migration.js","./v1.4-education-core.js","./v1.5-state.js","./v1.5-recall-core.js","./v1.5-p0.js","./v1.5-network.js","./v1.5-education-ui.js","./v1.5-education-sync-core.js","./v1.5-fsrs-sync-core.js","./v1.5-sync-core.js","./v1.6-session.js","./v1.6-session-core.js","./v1.6-session-feedback.js","./v1.6-session-analytics.js","./v1.6-skill-profile.js","./v1.6-sync-core.js","./v1.6-session-ui.js","./v1.8-production-core.js","./v1.8-vocabulary-core.js","./v1.8-context-core.js","./v2-domain-core.js","./v2-evidence-core.js","./v2-relationship-core.js","./v2-scheduling-core.js","./v2-vocabulary-core.js","./v1.9-outcome-core.js","./v1.9-curriculum-policy.js","./v1.9-learner-model-core.js","./v1.9-learner-model.js","./v1.9-adaptive-planner-core.js","./v1.9-adaptive-planner.js","./v1.9-recovery-core.js","./v1.9-recovery.js","./v1.9-learning-evaluation-core.js","./v1.9-learning-evaluation.js","./v1.9-data-quality-core.js","./v1.9-data-integrity-core.js","./v1.9-content-evidence.js","./v1.9-reading-track-core.js","./v1.9-reading-track-curriculum.js","./v1.9-learner-content-core.js","./v1.9-v2-contract-core.js","./v1.9-v2-boundary.js","./v2-custom-study-core.js","./review-runtime.js","./react-dist/kanji5-react.js","./react-dist/kanji5-react.css","./vendor/ts-fsrs-5.4.1.mjs","./v1.2-enhancements.js","./v1.2-runtime-fixes.js","./supabase-config.js","./supabase-sync.js","./account-fallback.js","./resources/manifest.json"];
 const API_ORIGIN='https://kanjiapi.dev';
@@ -40,7 +39,7 @@ async function validateResourceManifest(manifest){
   if(!/^[a-f0-9]{64}$/.test(String(manifest.manifestVersion||'')))throw new Error('SW_RESOURCE_MANIFEST_VERSION_INVALID');
   if(typeof manifest.appVersion!=='string'||!manifest.appVersion.trim())throw new Error('SW_RESOURCE_APP_VERSION_MISSING');
   if(manifest.dataset?.id!=='kanji-joyo'||Number(manifest.dataset?.count)!==2136)throw new Error('SW_RESOURCE_DATASET_INVALID');
-  const ids=new Set(),urls=new Set();
+  const ids=new Set(),urls=new Set(),requiredUrls=new Set();
   for(const pack of manifest.packs){
     if(!pack||typeof pack!=='object'||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(String(pack.id||''))||ids.has(pack.id)){
       throw new Error('SW_RESOURCE_PACK_ID_INVALID');
@@ -61,6 +60,7 @@ async function validateResourceManifest(manifest){
       const url=absoluteResourceUrl(resource).href;
       if(urls.has(url))throw new Error('SW_RESOURCE_DUPLICATE_URL:'+resource.url);
       urls.add(url);
+      if(pack.requiredForStartup)requiredUrls.add(url);
     }
   }
   if(!manifest.packs.some(pack=>pack.id==='core-kanji'&&pack.requiredForStartup)){
@@ -69,6 +69,7 @@ async function validateResourceManifest(manifest){
   for(const file of MANAGED_RESOURCE_FILES){
     const expected=new URL('./'+file,self.location.href).href;
     if(!urls.has(expected))throw new Error('SW_RESOURCE_REQUIRED_FILE_MISSING:'+file);
+    if(!requiredUrls.has(expected))throw new Error('SW_RESOURCE_FILE_NOT_REQUIRED_FOR_OFFLINE:'+file);
   }
   for(const pack of manifest.packs){
     const versionInput=pack.resources.map(resource=>({
@@ -165,11 +166,12 @@ async function resourcePackCacheFirst(request){
   const state=await readActiveResourceState();
   const requestUrl=new URL(request.url);
   const resource=state?.resources?.find(item=>absoluteResourceUrl(item).pathname===requestUrl.pathname);
-  if(!resource)return cacheFirst(request,DATA_CACHE);
+  if(!resource)return new Response(JSON.stringify({error:'resource-not-in-active-manifest'}),{status:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Kanji5-Resource-Unavailable':'1'}});
   const cache=await caches.open(resource.cacheName);
   const key=absoluteResourceUrl(resource).href;
   const cached=await cache.match(key,{ignoreSearch:true});
-  if(cached)return cached;
+  if(cached&&await resourceResponseMatches(cached,resource))return cached;
+  if(cached)await cache.delete(key);
   try{
     const fresh=await fetch(request);
     if(!await resourceResponseMatches(fresh,resource)){
