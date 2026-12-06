@@ -151,6 +151,8 @@ try {
     await expect(learningCard).toHaveClass(/is-revealed/, { timeout: 10000 });
     const answerSurface = learningCard.locator('.learning-answer-layout');
     await answerSurface.waitFor({ state: 'visible', timeout: 10000 });
+    // Match the dedicated card-flip E2E: capture only after the 3D transition settles.
+    await page.waitForTimeout(520);
     await expect(answerSurface.locator('.learning-answer-identity')).toBeVisible();
     await expect(answerSurface.locator('.learning-answer-meaning')).toBeVisible();
     await expect(answerSurface.locator('.learning-answer-readings')).toBeVisible();
@@ -170,6 +172,7 @@ try {
     const originalViewport = page.viewportSize() || { width: 1280, height: 720 };
     await page.setViewportSize({ width: 390, height: 844 });
     await answerSurface.waitFor({ state: 'visible', timeout: 10000 });
+    await page.waitForTimeout(120);
     const mobileAnswerWidth = await answerSurface.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
     if (mobileAnswerWidth.scrollWidth > mobileAnswerWidth.clientWidth + 1) {
       throw new Error('LIVE_LEARNING_CARD_MOBILE_HORIZONTAL_OVERFLOW:' + JSON.stringify(mobileAnswerWidth));
