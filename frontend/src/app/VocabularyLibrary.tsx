@@ -30,6 +30,7 @@ const copy = {
     level: "Level",
     allLevels: "All levels",
     allParts: "All parts of speech",
+    partOfSpeech: "Part of speech",
     allStates: "All learning states",
     new: "New",
     introduced: "Introduced",
@@ -83,6 +84,7 @@ const copy = {
     level: "سطح",
     allLevels: "همهٔ سطح‌ها",
     allParts: "همهٔ نقش‌های دستوری",
+    partOfSpeech: "نقش دستوری",
     allStates: "همهٔ وضعیت‌های یادگیری",
     new: "جدید",
     introduced: "معرفی‌شده",
@@ -317,7 +319,7 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
                 <label><span>{text.level}</span><select value={level} onChange={event => setLevel(event.target.value as LevelFilter)}>
                   <option value="all">{text.allLevels}</option><option value="N5">N5</option><option value="N4">N4</option>
                 </select></label>
-                <label><span>{text.other}</span><select value={part} onChange={event => setPart(event.target.value)}>
+                <label><span>{text.partOfSpeech}</span><select value={part} onChange={event => setPart(event.target.value)}>
                   <option value="all">{text.allParts}</option><option value="noun">{text.noun}</option><option value="verb">{text.verb}</option><option value="adjective">{text.adjective}</option>
                 </select></label>
                 <label><span>{text.learningState}</span><select value={status} onChange={event => setStatus(event.target.value as StateFilter)}>
