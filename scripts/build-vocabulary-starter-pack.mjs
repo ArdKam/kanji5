@@ -138,8 +138,8 @@ function toVocabularyEntry(word, selection, dictionary) {
 
   return {
     ...normalized,
-    partOfSpeech: partOfSpeechLabels,
-    partOfSpeechCodes: posCodes,
+    partOfSpeech: posCodes,
+    partOfSpeechLabels,
     level: selection.level,
     levelBasis: 'Rinemi curriculum estimate; not an official JLPT vocabulary list',
     common: Boolean(selectedKanji?.common || selectedKana.common),
@@ -158,21 +158,34 @@ export function buildVocabularyPack(dictionary, selection = STARTER_SELECTION) {
     for (const row of Array.isArray(word.kanji) ? word.kanji : []) {
       for (const kana of Array.isArray(word.kana) ? word.kana : []) {
         const key = row.text + '\u0000' + kana.text;
-        if (!byKey.has(key)) byKey.set(key, word);
+        const candidates = byKey.get(key) || [];
+        candidates.push(word);
+        byKey.set(key, candidates);
       }
     }
     if (!word.kanji?.length) {
       for (const kana of Array.isArray(word.kana) ? word.kana : []) {
         const key = kana.text + '\u0000' + kana.text;
-        if (!byKey.has(key)) byKey.set(key, word);
+        const candidates = byKey.get(key) || [];
+        candidates.push(word);
+        byKey.set(key, candidates);
       }
     }
   }
 
   const entries = selection.map(item => {
-    const source = byKey.get(item.written + '\u0000' + item.reading);
-    if (!source) throw new Error('VOCABULARY_SELECTION_MISSING:' + item.written + ':' + item.reading);
-    return toVocabularyEntry(source, item, dictionary);
+    const key = item.written + '\u0000' + item.reading;
+    const candidates = byKey.get(key) || [];
+    if (!candidates.length) throw new Error('VOCABULARY_SELECTION_MISSING:' + item.written + ':' + item.reading);
+    let lastError = null;
+    for (const candidate of candidates) {
+      try {
+        return toVocabularyEntry(candidate, item, dictionary);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw new Error('VOCABULARY_SELECTION_INVALID:' + item.written + ':' + item.reading + ':' + String(lastError?.message || 'NO_VALID_ENTRY'));
   });
   const ids = new Set(entries.map(entry => entry.contentId));
   if (ids.size !== entries.length) throw new Error('VOCABULARY_DUPLICATE_CONTENT_ID');
