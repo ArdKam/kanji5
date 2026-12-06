@@ -144,9 +144,38 @@ try {
     }
     await page.locator('#root .learning-card').waitFor({ state: 'visible', timeout: 15000 });
 
-    const reveal = page.locator('#root .learning-card-front .button.primary.wide');
+    const learningCard = page.locator('#root .learning-card');
+    const reveal = learningCard.locator('.learning-card-front .button.primary.wide');
     await reveal.waitFor({ state: 'visible', timeout: 10000 });
     await reveal.click();
+    await expect(learningCard).toHaveClass(/is-revealed/, { timeout: 10000 });
+    const answerSurface = learningCard.locator('.learning-answer-layout');
+    await answerSurface.waitFor({ state: 'visible', timeout: 10000 });
+    await expect(answerSurface.locator('.learning-answer-identity')).toBeVisible();
+    await expect(answerSurface.locator('.learning-answer-meaning')).toBeVisible();
+    await expect(answerSurface.locator('.learning-answer-readings')).toBeVisible();
+    await expect(answerSurface.locator('.learning-answer-example')).toBeVisible();
+    await expect(answerSurface.locator('.learning-answer-dictionary-link')).toBeVisible();
+    const readingAudioCount = await answerSurface.locator('.learning-answer-readings .audio-button').count();
+    if (readingAudioCount < 1) throw new Error('LIVE_LEARNING_CARD_READING_AUDIO_MISSING');
+    const ratingCount = await learningCard.locator('.learning-back-footer .rating-grid .rating').count();
+    if (ratingCount !== 4) throw new Error('LIVE_LEARNING_CARD_RATING_ACTIONS_INVALID:' + ratingCount);
+    const desktopAnswerWidth = await answerSurface.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+    if (desktopAnswerWidth.scrollWidth > desktopAnswerWidth.clientWidth + 1) {
+      throw new Error('LIVE_LEARNING_CARD_DESKTOP_HORIZONTAL_OVERFLOW:' + JSON.stringify(desktopAnswerWidth));
+    }
+
+    const screenshotDirectory = process.env.RUNNER_TEMP || '/tmp';
+    await learningCard.screenshot({ path: `${screenshotDirectory}/live-learning-card-back-desktop.png` });
+    const originalViewport = page.viewportSize() || { width: 1280, height: 720 };
+    await page.setViewportSize({ width: 390, height: 844 });
+    await answerSurface.waitFor({ state: 'visible', timeout: 10000 });
+    const mobileAnswerWidth = await answerSurface.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+    if (mobileAnswerWidth.scrollWidth > mobileAnswerWidth.clientWidth + 1) {
+      throw new Error('LIVE_LEARNING_CARD_MOBILE_HORIZONTAL_OVERFLOW:' + JSON.stringify(mobileAnswerWidth));
+    }
+    await learningCard.screenshot({ path: `${screenshotDirectory}/live-learning-card-back-mobile.png` });
+    await page.setViewportSize(originalViewport);
     await page.locator('#root .learning-card-back .rating.rating-good').click();
     await expect.poll(async () => page.evaluate(() => {
       const raw = localStorage.getItem('kanji5-v1-reviews');
