@@ -32,7 +32,7 @@ assert(back.includes('className="learning-answer-secondary-meaning"'), "Verified
 assert(back.includes('t("dictionaryOn", language)'), "On’yomi label must remain localized");
 assert(back.includes('t("dictionaryKun", language)'), "Kun’yomi label must remain localized");
 assert(back.includes('lang="ja" dir="ltr"'), "Japanese vocabulary and readings must use Japanese language metadata and LTR direction");
-assert(back.includes('renderAudio(example.reading, t("playWordPronunciation", language))'), "Vocabulary audio must remain an accessible action");
+assert(back.includes('renderAudio(spokenReading(example.reading), t("playWordPronunciation", language))'), "Vocabulary audio must remain an accessible action with Japanese speech normalization");
 assert(back.includes('t("verifiedSourceExample", language)'), "Vocabulary source-review status must remain visible");
 assert(back.includes("examplesLoading"), "Vocabulary loading state must be explicit");
 assert(back.includes("examplesError"), "Vocabulary failure state must be explicit");
