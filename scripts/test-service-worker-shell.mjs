@@ -63,6 +63,10 @@ for(const asset of ["./kanji-data.json","./kanji-components.json","./kanji-visua
 }
 assert.match(sw,/async function stageResourcePacks\(/,"Service-worker install must stage versioned content packs.");
 assert.match(sw,/resourceResponseMatches\(/,"Every downloaded pack resource must be checked against its SHA-256 and byte size.");
+assert.match(sw,/async function resourceSha256\(/,"The service worker must validate content-derived manifest and pack versions.");
+assert.match(sw,/SW_RESOURCE_PACK_VERSION_MISMATCH/,"A resource manifest with a false pack version must fail closed.");
+assert.match(sw,/SW_RESOURCE_MANIFEST_VERSION_MISMATCH/,"A resource manifest with a false manifest version must fail closed.");
+assert.match(sw,/SW_RESOURCE_REQUIRED_FILE_MISSING/,"The initial offline resource set must be complete before activation.");
 assert.match(sw,/async function activateStagedResourcePacks\(/,"Pack activation must be separate from download/staging.");
 assert.match(sw,/await control\.put\(RESOURCE_ACTIVE_KEY/,"A new pack set must activate through one active-manifest pointer write.");
 assert.match(sw,/async function resourcePackCacheFirst\(/,"Managed content requests must use their activated, versioned cache.");
