@@ -116,7 +116,7 @@ function toVocabularyEntry(word, selection, dictionary) {
 
   const posCodes = unique(senses.flatMap(sense => Array.isArray(sense.partOfSpeech) ? sense.partOfSpeech : []));
   const tagDescriptions = isObject(dictionary.tags) ? dictionary.tags : {};
-  const partOfSpeech = posCodes.map(code => ({
+  const partOfSpeechLabels = posCodes.map(code => ({
     code,
     label: typeof tagDescriptions[code] === 'string' ? tagDescriptions[code] : code,
   }));
@@ -141,7 +141,7 @@ function toVocabularyEntry(word, selection, dictionary) {
     level: selection.level,
     levelBasis: 'Rinemi curriculum estimate; not an official JLPT vocabulary list',
     common: Boolean(selectedKanji?.common || selectedKana.common),
-    partOfSpeech,
+    partOfSpeechLabels,
     readingRestrictions: [...(selectedKana.appliesToKanji || [])],
     persianMeanings: [],
     examples: [],
