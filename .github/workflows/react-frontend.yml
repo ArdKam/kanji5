@@ -37,9 +37,6 @@ jobs:
       - name: Run R12 public-release security checks
         working-directory: .
         run: node scripts/test-r12-security.mjs
-      - name: Generate versioned GitHub Pages resource manifest
-        working-directory: .
-        run: node scripts/build-resource-manifest.mjs
       - name: Stage release artifact for R12 security verification
         working-directory: .
         run: node scripts/stage-pages-site.mjs
