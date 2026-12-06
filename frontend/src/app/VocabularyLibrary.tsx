@@ -163,15 +163,15 @@ function stateFromRecords(item: VocabularyLibraryEntry, records: Record<string, 
 }
 
 function isVerb(item: VocabularyLibraryEntry) {
-  return item.partOfSpeech.some(part => part.code.startsWith("v"));
+  return item.partOfSpeech.some(code => code.startsWith("v"));
 }
 
 function isNoun(item: VocabularyLibraryEntry) {
-  return item.partOfSpeech.some(part => part.code === "n" || part.code.startsWith("n-"));
+  return item.partOfSpeech.some(code => code === "n" || code.startsWith("n-"));
 }
 
 function isAdjective(item: VocabularyLibraryEntry) {
-  return item.partOfSpeech.some(part => part.code.includes("adj"));
+  return item.partOfSpeech.some(code => code.includes("adj"));
 }
 
 export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
