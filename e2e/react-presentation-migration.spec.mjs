@@ -867,6 +867,20 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
   }));
   expect(readingVoice).toEqual({ text: expectedReading, lang: "ja-JP", voiceLang: "ja-JP" });
 
+  const exampleAudio = card.locator(".learning-answer-example-row .audio-button");
+  await expect(exampleAudio).toBeEnabled();
+  const exampleReading = await card.locator(".learning-answer-example-reading").textContent();
+  const expectedExample = (exampleReading || "").normalize("NFKC")
+    .replace(/[.・ -]/g, "")
+    .replace(/[ァ-ヶ]/g, kana => String.fromCharCode(kana.charCodeAt(0) - 0x60));
+  await exampleAudio.click();
+  const exampleVoice = await page.evaluate(() => ({
+    text: window.__KANJI5_LAST_UTTERANCE__?.text || "",
+    lang: window.__KANJI5_LAST_UTTERANCE__?.lang || "",
+    voiceLang: window.__KANJI5_LAST_UTTERANCE__?.voice?.lang || "",
+  }));
+  expect(exampleVoice).toEqual({ text: expectedExample, lang: "ja-JP", voiceLang: "ja-JP" });
+
   await card.locator(".learning-answer-dictionary-link").click();
   const dictionary = page.locator(".dictionary-card-dialog:visible");
   await expect(dictionary).toBeVisible({ timeout: 10000 });
