@@ -1,4 +1,4 @@
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 
 const BASE_URL = String(process.env.KANJI5_LIVE_URL || "https://ardkam.github.io/kanji5").replace(/\/+$/, "");
 const FINDINGS = [];
