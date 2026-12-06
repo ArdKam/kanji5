@@ -70,7 +70,8 @@ function validateEntry(value: unknown): value is VocabularyLibraryEntry {
 }
 
 async function fetchPack(): Promise<VocabularyPack> {
-  const url = new URL("vocabulary-starter-pack.json", document.baseURI);
+  const packPath = import.meta.env.DEV ? "vocabulary-starter-pack.json" : "react-dist/vocabulary-starter-pack.json";
+  const url = new URL(packPath, document.baseURI);
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) throw new Error("VOCABULARY_PACK_HTTP_" + response.status);
   const value: unknown = await response.json();
