@@ -4,29 +4,29 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("kanji5-onboarding-v2", "complete");
-    localStorage.setItem("kanji5-public-onboarding-v1", "seen");
-    localStorage.setItem("kanji5-onboarding-complete", "complete");
-    localStorage.removeItem("kanji5-onboarding-progress-v2");
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("kanji5-")) localStorage.removeItem(key);
+    }
+    sessionStorage.clear();
     localStorage.setItem("kanji5-ui-language", "en");
   });
 });
 
-async function enterLearning(page){
-  const todayHome=page.locator(".today-home");
-  await expect(page.locator(".today-home, #root .learning-card").first()).toBeVisible({timeout:20000});
-  if(await todayHome.isVisible()){
-    const primary=page.locator(".today-home-primary");
-    await expect(primary).toBeVisible();
-    await expect(primary).toHaveText("Start learning");
-    await primary.click();
-    await expect(todayHome).toBeHidden({timeout:15000});
-  }
-  await expect(page.locator("#root .learning-card")).toBeVisible({timeout:20000});
+async function startFirstSession(page) {
+  await page.goto("/");
+  const onboarding = page.locator('[data-testid="onboarding-flow"]');
+  await expect(onboarding).toBeVisible({ timeout: 20000 });
+  await onboarding.getByRole("button", { name: "Start learning now", exact: true }).click();
+  await expect(onboarding).toHaveCount(0);
+  await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
+}
+
+async function enterLearning(page) {
+  await startFirstSession(page);
+  await expect(page.locator("#root .learning-card")).toBeVisible({ timeout: 15000 });
 }
 
 test("Dictionary Mnemonic retains reading bridges, vocabulary associations and lookalike aids", async ({ page }) => {
-  await page.goto("/");
   await enterLearning(page);
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
   await page.locator(".experience-nav .experience-tab").nth(2).click();
@@ -48,7 +48,7 @@ test("Dictionary Mnemonic retains reading bridges, vocabulary associations and l
 });
 
 test("canonical visual structure remains available from the offline service-worker cache", async ({ page, context }) => {
-  await page.goto("/");
+  await startFirstSession(page);
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
   await expect.poll(async () => page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(true);
   await page.evaluate(() => navigator.serviceWorker.ready);

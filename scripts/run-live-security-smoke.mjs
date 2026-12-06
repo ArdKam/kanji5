@@ -1,4 +1,4 @@
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 
 const BASE_URL = String(process.env.KANJI5_LIVE_URL || "https://ardkam.github.io/kanji5").replace(/\/+$/, "");
 const FINDINGS = [];
@@ -326,7 +326,9 @@ async function auditBrowserBehavior(httpEvidence) {
       const { detail, editor } = await openDictionaryMnemonic();
       const payload = '<img id="kanji5-audit-stored-xss" src="/kanji5-audit-missing-image" onerror="window.__KANJI5_AUDIT_STORED_XSS_RAN__=true"><svg id="kanji5-audit-stored-svg" onload="window.__KANJI5_AUDIT_STORED_XSS_RAN__=true"></svg>';
       await editor.fill(payload);
-      await detail.getByRole("button", { name: "Save mnemonic" }).click();
+      const saveMnemonicButton = detail.getByRole("button", { name: "Save mnemonic", exact: true });
+      await expect(saveMnemonicButton).toBeEnabled({ timeout: 15000 });
+      await saveMnemonicButton.click();
       await page.waitForTimeout(250);
 
       const afterSave = await page.evaluate(() => ({
