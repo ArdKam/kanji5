@@ -803,6 +803,7 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
         removeEventListener: (type, listener) => { if (type === "voiceschanged") listeners.delete(listener); },
         cancel: () => calls.push({ type: "cancel" }),
         speak: utterance => {
+          if (window.__KANJI5_THROW_ON_SPEAK__) throw new Error("mock speech failure");
           window.__KANJI5_LAST_UTTERANCE__ = utterance;
           calls.push({
             type: "speak",
@@ -855,13 +856,16 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
     const row = element.closest(".learning-answer-reading");
     return row?.querySelector(".learning-answer-reading-value")?.textContent?.trim() || "";
   });
+  const expectedReading = readingValue.normalize("NFKC")
+    .replace(/[.・ -]/g, "")
+    .replace(/[ァ-ヶ]/g, character => String.fromCharCode(character.charCodeAt(0) - 0x60));
   await readings.first().click();
   const readingVoice = await page.evaluate(() => ({
     text: window.__KANJI5_LAST_UTTERANCE__?.text || "",
     lang: window.__KANJI5_LAST_UTTERANCE__?.lang || "",
     voiceLang: window.__KANJI5_LAST_UTTERANCE__?.voice?.lang || "",
   }));
-  expect(readingVoice).toEqual({ text: readingValue, lang: "ja-JP", voiceLang: "ja-JP" });
+  expect(readingVoice).toEqual({ text: expectedReading, lang: "ja-JP", voiceLang: "ja-JP" });
 
   await card.locator(".learning-answer-dictionary-link").click();
   const dictionary = page.locator(".dictionary-card-dialog:visible");
@@ -890,4 +894,9 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
   await page.locator(".dictionary-card-nav-next").click();
   await expect(dictionary.locator("#dictionary-card-title")).not.toHaveText(character);
   expect(await page.evaluate(() => window.__KANJI5_SPEECH_CALLS__)).toEqual(expect.arrayContaining([expect.objectContaining({ type: "cancel" })]));
+
+  await page.evaluate(() => { window.__KANJI5_THROW_ON_SPEAK__ = true; });
+  await dictionary.locator(".dictionary-audio-button").first().click();
+  await expect(dictionary).toBeVisible();
+  await expect(dictionary.locator(".dictionary-audio-button").first()).toBeEnabled();
 });
