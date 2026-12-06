@@ -52,6 +52,25 @@ assert.throws(
   /VOCABULARY_SELECTION_INVALID/
 );
 
+const nonCommonSpelling = {
+  ...fixture,
+  words: [{
+    ...fixture.words[0],
+    kanji: [{ common: false, text: '學校', tags: [] }],
+    kana: [{ common: true, text: 'がっこう', tags: [], appliesToKanji: ['學校'] }],
+    sense: [{
+      partOfSpeech: ['n'],
+      appliesToKanji: ['學校'],
+      appliesToKana: ['がっこう'],
+      gloss: [{ lang: 'eng', text: 'school', type: null }],
+    }],
+  }],
+};
+assert.throws(
+  () => buildVocabularyPack(nonCommonSpelling, [{ written: '學校', reading: 'がっこう', level: 'N5' }]),
+  /VOCABULARY_SELECTION_NOT_COMMON/
+);
+
 const sharedFormCandidates = {
   ...fixture,
   words: [
