@@ -151,6 +151,8 @@ try {
     await expect(learningCard).toHaveClass(/is-revealed/, { timeout: 10000 });
     const answerSurface = learningCard.locator('.learning-answer-layout');
     await answerSurface.waitFor({ state: 'visible', timeout: 10000 });
+    // Match the dedicated card-flip E2E: capture only after the 3D transition settles.
+    await page.waitForTimeout(520);
     await expect(answerSurface.locator('.learning-answer-identity')).toBeVisible();
     await expect(answerSurface.locator('.learning-answer-meaning')).toBeVisible();
     await expect(answerSurface.locator('.learning-answer-readings')).toBeVisible();
@@ -160,6 +162,21 @@ try {
     if (readingAudioCount < 1) throw new Error('LIVE_LEARNING_CARD_READING_AUDIO_MISSING');
     const ratingCount = await learningCard.locator('.learning-back-footer .rating-grid .rating').count();
     if (ratingCount !== 4) throw new Error('LIVE_LEARNING_CARD_RATING_ACTIONS_INVALID:' + ratingCount);
+    const assertRatingFooterFits = async viewportLabel => {
+      const geometry = await learningCard.locator('.learning-card-back').evaluate(face => {
+        const faceRect = face.getBoundingClientRect();
+        const paddingBottom = Number.parseFloat(getComputedStyle(face).paddingBottom) || 0;
+        const safeContentBottom = faceRect.bottom - paddingBottom;
+        return Array.from(face.querySelectorAll('.learning-back-footer .rating-grid .rating')).map(button => {
+          const rect = button.getBoundingClientRect();
+          return { bottom: rect.bottom, safeContentBottom };
+        });
+      });
+      if (geometry.length !== 4 || geometry.some(button => button.bottom > button.safeContentBottom + 1)) {
+        throw new Error('LIVE_LEARNING_CARD_RATING_FOOTER_CLIPPED:' + viewportLabel + ':' + JSON.stringify(geometry));
+      }
+    };
+    await assertRatingFooterFits('desktop');
     const desktopAnswerWidth = await answerSurface.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
     if (desktopAnswerWidth.scrollWidth > desktopAnswerWidth.clientWidth + 1) {
       throw new Error('LIVE_LEARNING_CARD_DESKTOP_HORIZONTAL_OVERFLOW:' + JSON.stringify(desktopAnswerWidth));
@@ -170,6 +187,8 @@ try {
     const originalViewport = page.viewportSize() || { width: 1280, height: 720 };
     await page.setViewportSize({ width: 390, height: 844 });
     await answerSurface.waitFor({ state: 'visible', timeout: 10000 });
+    await page.waitForTimeout(120);
+    await assertRatingFooterFits('mobile');
     const mobileAnswerWidth = await answerSurface.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
     if (mobileAnswerWidth.scrollWidth > mobileAnswerWidth.clientWidth + 1) {
       throw new Error('LIVE_LEARNING_CARD_MOBILE_HORIZONTAL_OVERFLOW:' + JSON.stringify(mobileAnswerWidth));
