@@ -71,9 +71,15 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
   const [mnemonicBusy, setMnemonicBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [mnemonicSupport, setMnemonicSupport] = useState<MnemonicSupport | null>(null);
+  const userDraftChangedRef = useRef(false);
+  const updateDraftFromUser = (value: string) => {
+    userDraftChangedRef.current = true;
+    onDraftChange(value);
+  };
 
   useEffect(() => {
     let active = true;
+    userDraftChangedRef.current = false;
     setSuggestion(null);
     setPersonalMnemonic("");
     setMnemonicSupport(null);
@@ -100,7 +106,7 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
         setMnemonicSupport(buildMnemonicSupport({ ...supportInput, examples: [] }));
         const text = String(saved?.text ?? "");
         setPersonalMnemonic(text);
-        if (draft === undefined) onDraftChange(text);
+        if (draft === undefined && !userDraftChangedRef.current) onDraftChange(text);
         void getVocabulary(item.character).then(vocabulary => {
           if (active) setMnemonicSupport(buildMnemonicSupport({
             ...supportInput,
@@ -123,8 +129,8 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
   const preparedLabel = suggestion?.source === "curated" ? t("preparedMnemonicCurated", language) : (language === "fa" ? "یادسپار تولیدشده" : "Generated mnemonic");
   const isPreparedAlreadySaved = Boolean(preparedText && personalMnemonic === preparedText);
   const usePreparedAction = suggestion?.source === "curated"
-    ? <button className="button secondary prepared-mnemonic-use" type="button" onClick={() => { onDraftChange(curatedText); setStatus(""); }} disabled={mnemonicBusy}>{t("useMnemonic", language)}</button>
-    : <button className="button secondary prepared-mnemonic-use" type="button" onClick={() => { onDraftChange(preparedText); setStatus(""); }} disabled={mnemonicBusy}>{t("makeMnemonicYourOwn", language)}</button>;
+    ? <button className="button secondary prepared-mnemonic-use" type="button" onClick={() => { updateDraftFromUser(curatedText); setStatus(""); }} disabled={mnemonicBusy}>{t("useMnemonic", language)}</button>
+    : <button className="button secondary prepared-mnemonic-use" type="button" onClick={() => { updateDraftFromUser(preparedText); setStatus(""); }} disabled={mnemonicBusy}>{t("makeMnemonicYourOwn", language)}</button>;
 
 
   const savePersonalMnemonic = async () => {
@@ -136,7 +142,7 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
     try {
       await saveMnemonic(item.character, next);
       setPersonalMnemonic(next);
-      onDraftChange(next);
+      updateDraftFromUser(next);
       setStatus(t("mnemonicApplied", language));
     } catch {
       setStatus(t("mnemonicSaveError", language));
@@ -195,13 +201,13 @@ function PreparedMnemonicPanel({ item, language, draft, onDraftChange, hintConte
           className="dictionary-personal-mnemonic-input"
           value={draft ?? ""}
           maxLength={600}
-          onChange={event => onDraftChange(event.target.value)}
+          onChange={event => updateDraftFromUser(event.target.value)}
           placeholder={language === "fa" ? "یک تداعی شخصی بنویس…" : "Write a personal memory cue…"}
           aria-label={t("personalMnemonic", language)}
         />
         <div className="dictionary-personal-mnemonic-actions">
           {curatedText ? (
-            <button className="button secondary" type="button" onClick={() => { onDraftChange(curatedText); setStatus(""); }} disabled={mnemonicBusy}>
+            <button className="button secondary" type="button" onClick={() => { updateDraftFromUser(curatedText); setStatus(""); }} disabled={mnemonicBusy}>
               {language === "fa" ? "کپی داستان منتخب" : "Copy curated story"}
             </button>
           ) : <span />}
