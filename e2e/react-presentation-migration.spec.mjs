@@ -904,6 +904,10 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
 
   await page.evaluate(() => window.__KANJI5_SET_VOICES__([{ name: "Test Japanese", lang: "ja-JP", default: true }]));
   await expect(dictionary.locator(".dictionary-audio-button").first()).toBeEnabled();
+  // Start a fresh, still-pending Japanese utterance on the current kanji so
+  // navigation must cancel active playback, not merely clear an idle queue.
+  await dictionary.locator(".dictionary-audio-button").first().click();
+  await expect.poll(async () => page.evaluate(() => window.__KANJI5_LAST_UTTERANCE__?.text || "")).not.toBe("");
   await page.evaluate(() => { window.__KANJI5_SPEECH_CALLS__ = []; });
   await page.locator(".dictionary-card-nav-next").click();
   await expect(dictionary.locator("#dictionary-card-title")).not.toHaveText(character);
