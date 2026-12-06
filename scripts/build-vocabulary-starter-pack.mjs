@@ -217,7 +217,10 @@ export function buildVocabularyPack(dictionary, selection = STARTER_SELECTION) {
 }
 
 async function downloadDictionary() {
-  const response = await fetch(VOCABULARY_SOURCE.archive, { redirect: 'follow' });
+  const response = await fetch(VOCABULARY_SOURCE.archive, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(60000),
+  });
   if (!response.ok) throw new Error('VOCABULARY_SOURCE_DOWNLOAD_FAILED:' + response.status);
   const bytes = Buffer.from(await response.arrayBuffer());
   const checksum = sha256(bytes);
