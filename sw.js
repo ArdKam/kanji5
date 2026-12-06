@@ -18,7 +18,7 @@ const RESOURCE_ACTIVE_KEY=new URL('./__kanji5_resource_active_state__',self.loca
 const RESOURCE_STAGE_KEY=new URL('./__kanji5_resource_stage_state__',self.location.href).href;
 const MANAGED_RESOURCE_FILES=new Set(['kanji-data.json','kanji-components.json','kanji-visual-structure.json','kanji-radicals.json','kanji-radical-map.json']);
 
-function resourcePackCacheName(pack){return RESOURCE_PACK_CACHE_PREFIX+pack.id+'-'+pack.version.slice(0,16)}
+function resourcePackCacheName(pack){return RESOURCE_PACK_CACHE_PREFIX+pack.id+'-'+pack.version}
 function resourceStageCacheName(){return RESOURCE_STAGE_CACHE_PREFIX+BUILD_ID}
 function absoluteResourceUrl(resource){
   const url=new URL(resource.url,self.location.href);
@@ -39,6 +39,7 @@ async function validateResourceManifest(manifest){
   }
   if(!/^[a-f0-9]{64}$/.test(String(manifest.manifestVersion||'')))throw new Error('SW_RESOURCE_MANIFEST_VERSION_INVALID');
   if(typeof manifest.appVersion!=='string'||!manifest.appVersion.trim())throw new Error('SW_RESOURCE_APP_VERSION_MISSING');
+  if(manifest.dataset?.id!=='kanji-joyo'||Number(manifest.dataset?.count)!==2136)throw new Error('SW_RESOURCE_DATASET_INVALID');
   const ids=new Set(),urls=new Set();
   for(const pack of manifest.packs){
     if(!pack||typeof pack!=='object'||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(String(pack.id||''))||ids.has(pack.id)){
