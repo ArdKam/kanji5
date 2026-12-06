@@ -290,14 +290,28 @@ test("all four FSRS rating choices remain operable", async ({ browser }) => {
 });
 
 test("long vocabulary words, readings and glosses wrap within the Learning Card", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kanji5-ui-language", "en");
+    localStorage.setItem("kanji5-theme", "light");
+    localStorage.setItem("kanji5-onboarding-v2", "complete");
+  });
+  await page.goto("/");
+  await enterLearning(page);
+  const card = page.locator("#root .learning-card");
+  const character = (await card.locator(".learning-card-front .kanji-display").textContent())?.trim();
+  expect(character).toBeTruthy();
+
+  // Match the runtime vocabulary contract: each returned example must contain
+  // the currently reviewed kanji. Register after app startup but before reveal.
   await page.route("https://kanjiapi.dev/v1/words/**", async route => {
+    const requestedCharacter = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop() || "");
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       headers: { "Access-Control-Allow-Origin": "*" },
       body: JSON.stringify([{
         variants: [{
-          written: "非常に長い語彙の例を表示するためのテスト",
+          written: "非常に長い語彙の例を表示するためのテスト" + requestedCharacter,
           pronounced: "ひじょうにながいごいのれいをひょうじするためのてすと",
         }],
         meanings: [{
@@ -306,9 +320,10 @@ test("long vocabulary words, readings and glosses wrap within the Learning Card"
       }]),
     });
   });
-  const card = await revealLearningCard(page, "en", "light");
+  await card.locator(".learning-card-front .button.primary.wide").click();
+  await expect(card).toHaveClass(/is-revealed/, { timeout: 10000 });
   const row = card.locator(".learning-answer-example-row");
-  await expect(card.locator(".learning-answer-example-word")).toHaveText("非常に長い語彙の例を表示するためのテスト");
+  await expect(card.locator(".learning-answer-example-word")).toHaveText("非常に長い語彙の例を表示するためのテスト" + character, { timeout: 15000 });
   await expect(card.locator(".learning-answer-example-reading")).toHaveText("ひじょうにながいごいのれいをひょうじするためのてすと");
   const dimensions = await row.evaluate(element => ({
     width: element.clientWidth,
@@ -321,7 +336,6 @@ test("long vocabulary words, readings and glosses wrap within the Learning Card"
   expect(dimensions.audio.x).toBeGreaterThanOrEqual(dimensions.bounds.x);
   expect(dimensions.audio.right).toBeLessThanOrEqual(dimensions.bounds.right + 1);
 });
-
 test("Good keeps the existing rating and session-feedback flow", async ({ page }) => {
   const card = await revealLearningCard(page, "en");
   await card.locator(".learning-back-footer .rating-good").click();
