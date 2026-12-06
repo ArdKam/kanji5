@@ -111,6 +111,9 @@ jobs:
       - name: Run prepared mnemonic E2E
         working-directory: .
         run: npx playwright test --timeout=20000 --retries=0 e2e/react-prepared-mnemonic.spec.mjs
+      - name: Run Vocabulary Library E2E
+        working-directory: .
+        run: npx playwright test --timeout=20000 --retries=0 e2e/react-vocabulary-library.spec.mjs
       - name: Run mnemonic support E2E
         working-directory: .
         run: npx playwright test --timeout=20000 --retries=0 e2e/react-mnemonic-support.spec.mjs
