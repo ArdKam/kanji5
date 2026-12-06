@@ -33,12 +33,35 @@ async function openFirstKanjiMnemonic(page) {
 }
 
 test("personal mnemonic can be saved, edited, cleared, and survives a reload in Dictionary", async ({ page }) => {
+  let preparedMnemonicRequests = 0;
+  let preparedMnemonicResponsesFulfilled = 0;
+  let delayFirstPreparedMnemonic = true;
+  await page.route(/prepared-mnemonic-core/, async route => {
+    preparedMnemonicRequests += 1;
+    const response = await route.fetch();
+    if (delayFirstPreparedMnemonic) {
+      delayFirstPreparedMnemonic = false;
+      // Hold the lazy module until the learner has typed into the visible editor.
+      await new Promise(resolve => setTimeout(resolve, 750));
+    }
+    await route.fulfill({ response });
+    preparedMnemonicResponsesFulfilled += 1;
+  });
+
   await page.goto("/");
   await enterLearning(page);
   const { dialog, editor } = await openFirstKanjiMnemonic(page);
 
   await editor.fill("A student learning under a roof.");
-  await dialog.getByRole("button", { name: "Save mnemonic", exact: true }).click();
+  await expect.poll(() => preparedMnemonicRequests).toBeGreaterThan(0);
+  const saveButton = dialog.getByRole("button", { name: "Save mnemonic", exact: true });
+  await expect(saveButton).toBeEnabled();
+  // Wait until the deliberately delayed module has hydrated its saved-state read.
+  await expect.poll(() => preparedMnemonicResponsesFulfilled).toBeGreaterThan(0);
+  await page.waitForTimeout(100);
+  await expect(editor).toHaveValue("A student learning under a roof.");
+  await expect(saveButton).toBeEnabled();
+  await saveButton.click();
   await expect(editor).toHaveValue("A student learning under a roof.");
 
   await page.reload();
