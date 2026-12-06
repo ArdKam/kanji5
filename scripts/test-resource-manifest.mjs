@@ -48,6 +48,13 @@ for (const pack of onDisk.packs) {
   }
 }
 assert.equal(new Set(resourceUrls).size, resourceUrls.length, "A resource may belong to only one pack");
+assert.deepEqual([...resourceUrls].sort(), [
+  "./kanji-components.json",
+  "./kanji-data.json",
+  "./kanji-radical-map.json",
+  "./kanji-radicals.json",
+  "./kanji-visual-structure.json",
+].sort(), "The initial resource packs must cover the existing offline content set exactly");
 
 const expectedManifestVersion = createHash("sha256").update(JSON.stringify({
   schemaVersion: onDisk.schemaVersion,
