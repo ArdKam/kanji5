@@ -8,7 +8,7 @@ import {
 } from "./engine";
 import { formatNumber, type Language } from "./i18n";
 import { loadVocabularyPack, type VocabularyLibraryEntry, type VocabularyPack } from "./vocabulary-data";
-import "./vocabulary-library.css";
+import vocabularyStyles from "./vocabulary-library.css?inline";
 
 type Props = {
   language: Language;
@@ -277,6 +277,8 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
   const dir = language === "fa" ? "rtl" : "ltr";
 
   return (
+    <>
+    <style data-vocabulary-library-styles>{vocabularyStyles}</style>
     <section className="vocabulary-library" dir={dir}>
       <header className="vocabulary-header">
         <div>
@@ -417,5 +419,6 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
         </>
       ) : null}
     </section>
+    </>
   );
 }
