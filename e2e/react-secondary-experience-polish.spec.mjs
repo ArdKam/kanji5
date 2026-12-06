@@ -439,3 +439,61 @@ test("opening the More menu blocks account activation and restores the header on
   await expect(account).toBeEnabled();
   await expect(trigger).toBeFocused();
 });
+
+
+test("Reading Lab requires a comprehension attempt before showing a sourced translation", async ({ page }) => {
+  await clean(page, "en");
+  let translationRequests = 0;
+  const japaneseSentence = "今日は学生です。";
+  const englishTranslation = "I am a student today.";
+  await page.route("https://api.tatoeba.org/v1/sentences**", async route => {
+    translationRequests += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [{
+          text: japaneseSentence,
+          translations: [[{ text: englishTranslation }]],
+        }],
+      }),
+    });
+  });
+
+  const dialog = await openMenuItem(page, "Japanese text reader");
+  const readingLab = dialog.locator(".reading-lab");
+  await readingLab.locator("textarea").fill(japaneseSentence);
+  const sentence = readingLab.locator(".reading-lab-reader-sentence").first();
+  await expect(sentence.locator(".reading-lab-comprehension-hint")).toContainText("self-check");
+
+  const attemptButton = sentence.getByRole("button", { name: "I tried to understand", exact: true });
+  const translationButton = sentence.getByRole("button", { name: "Show English translation", exact: true });
+  await expect(attemptButton).toBeEnabled();
+  await expect(translationButton).toBeDisabled();
+  expect(translationRequests).toBe(0);
+
+  await attemptButton.click();
+  await expect(attemptButton).toBeDisabled();
+  await expect(translationButton).toBeEnabled();
+  expect(translationRequests).toBe(0);
+
+  await translationButton.click();
+  await expect(sentence.locator(".reading-lab-sentence-translation")).toContainText(englishTranslation);
+  await expect.poll(async () => page.evaluate(() => {
+    const raw = localStorage.getItem("kanji5-reading-lab-session-v1");
+    const saved = raw ? JSON.parse(raw) : {};
+    return Object.values(saved.sentenceAttempts || {}).some(value => value === true);
+  })).toBe(true);
+  await expect.poll(async () => page.evaluate(() => {
+    const raw = localStorage.getItem("kanji5-reading-lab-session-v1");
+    const saved = raw ? JSON.parse(raw) : {};
+    return Object.values(saved.sentenceTranslations || {}).includes("I am a student today.");
+  })).toBe(true);
+  expect(translationRequests).toBe(1);
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  const reopened = await openMenuItem(page, "Japanese text reader");
+  const restoredSentence = reopened.locator(".reading-lab-reader-sentence").first();
+  await expect(restoredSentence.locator(".reading-lab-sentence-translation")).toContainText(englishTranslation);
+  expect(translationRequests).toBe(1);
+});
