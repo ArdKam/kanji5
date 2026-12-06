@@ -17,11 +17,17 @@ test('browser-compat startup and core learning smoke', async ({ page }, testInfo
   await page.addInitScript(() => {
     for (const key of Object.keys(localStorage)) if (key.startsWith('kanji5-')) localStorage.removeItem(key);
     sessionStorage.clear();
-    localStorage.setItem("kanji5-onboarding-v2","complete");
   });
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const onboarding = page.locator('[data-testid="onboarding-flow"]');
+  const appShell = page.locator('#root .app-shell');
   try {
-    await expect(page.locator('#root .app-shell')).toBeVisible({ timeout: startupTimeout });
+    // A clean browser profile must complete first-run setup; marking onboarding
+    // complete without creating a workload can leave the review planner empty.
+    await Promise.race([
+      onboarding.waitFor({ state: 'visible', timeout: startupTimeout }),
+      appShell.waitFor({ state: 'visible', timeout: startupTimeout })
+    ]);
   } catch (error) {
     const state = await page.evaluate(() => ({
       readyState: document.readyState,
@@ -31,10 +37,23 @@ test('browser-compat startup and core learning smoke', async ({ page }, testInfo
       reactBundle: performance.getEntriesByType('resource').some(entry => String(entry.name).includes('react-dist/kanji5-react.js')),
       bootstrap: performance.getEntriesByType('resource').some(entry => String(entry.name).includes('app-bootstrap.js'))
     }));
-    throw new Error(testInfo.project.name + ' startup did not mount React. diagnostics=' + diagnostics.slice(-24).join(' | ') + ' state=' + JSON.stringify(state) + ' Original=' + String(error));
+    throw new Error(testInfo.project.name + ' startup did not mount React or onboarding. diagnostics=' + diagnostics.slice(-24).join(' | ') + ' state=' + JSON.stringify(state) + ' Original=' + String(error));
   }
-  await page.locator('.experience-nav .experience-tab').nth(0).click();
-  await expect(page.locator('.today-home')).toBeHidden({ timeout: 15_000 });
+  if (await onboarding.isVisible().catch(() => false)) {
+    await onboarding.getByRole('button', { name: 'Set up my first session', exact: true }).click();
+    await onboarding.getByRole('button', { name: 'Continue', exact: true }).click();
+    await onboarding.getByRole('button', { name: /Start from the beginning/ }).click();
+    await onboarding.getByRole('button', { name: 'Continue', exact: true }).click();
+    await onboarding.getByRole('button', { name: 'Continue', exact: true }).click();
+    await onboarding.getByRole('button', { name: 'Continue as a guest', exact: true }).click();
+    await onboarding.waitFor({ state: 'hidden', timeout: 15000 });
+  }
+  await expect(appShell).toBeVisible({ timeout: startupTimeout });
+  const todayHome = page.locator('.today-home');
+  if (await todayHome.isVisible().catch(() => false)) {
+    await page.locator('.experience-nav .experience-tab').nth(0).click();
+  }
+  await expect(todayHome).toBeHidden({ timeout: 15_000 });
   const revealButton = page.locator('#root .learning-card-front .button.wide');
   try {
     await expect(revealButton).toBeVisible({ timeout: 15000 });
