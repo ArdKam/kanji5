@@ -216,7 +216,7 @@ async function precacheReactManifest(cache){
   await cache.put(manifestUrl,response);
   const urls=new Set();
   const visited=new Set();
-  const isOptionalLazyReactEntry=key=>/(^|\\/)VocabularyLibrary\\.tsx$/.test(String(key));
+  const isOptionalLazyReactEntry=key=>String(key).endsWith('VocabularyLibrary.tsx');
   const visit=key=>{
     if(isOptionalLazyReactEntry(key)||visited.has(key))return;
     visited.add(key);
