@@ -277,7 +277,7 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
   const dir = language === "fa" ? "rtl" : "ltr";
 
   return (
-    <main className="vocabulary-library" dir={dir}>
+    <section className="vocabulary-library" dir={dir}>
       <header className="vocabulary-header">
         <div>
           <p className="vocabulary-eyebrow">{text.eyebrow}</p>
