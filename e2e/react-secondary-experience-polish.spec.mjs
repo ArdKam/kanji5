@@ -467,7 +467,7 @@ test("Reading Lab requires a comprehension attempt before showing a sourced tran
   await expect(sentence.locator(".reading-lab-comprehension-hint")).toContainText("self-check");
 
   const attemptButton = sentence.getByRole("button", { name: "I tried to understand", exact: true });
-  const translationButton = sentence.getByRole("button", { name: "Show English translation", exact: true });
+  const translationButton = sentence.getByRole("button", { name: "Translate sentence", exact: true });
   await expect(attemptButton).toBeEnabled();
   await expect(translationButton).toBeDisabled();
   expect(translationRequests).toBe(0);
