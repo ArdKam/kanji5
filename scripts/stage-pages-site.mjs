@@ -22,6 +22,14 @@ const required=new Set([
   ...shell.filter(item=>item!=="./").map(item=>String(item).replace(/^\.\//,""))
 ]);
 required.add("resources/manifest.json");
+const resourceManifest=JSON.parse(fs.readFileSync(path.join(root,"resources/manifest.json"),"utf8"));
+for(const pack of resourceManifest.packs||[]){
+  for(const resource of pack.resources||[]){
+    const relative=String(resource.url||"").replace(/^\.\//,"");
+    if(!relative||relative.includes("..")||path.isAbsolute(relative))throw new Error("RESOURCE_MANIFEST_PATH_INVALID: "+String(resource.url));
+    required.add(relative);
+  }
+}
 required.add("react-dist");
 
 function copy(relative){
