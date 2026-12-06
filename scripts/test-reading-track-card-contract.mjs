@@ -22,7 +22,7 @@ assert.match(back, /track\.maintenanceAttention/);
 assert.match(back, /track\.mastered/);
 assert.match(back, /data-reading-track-id=\{track\.id\}/);
 assert.match(back, /onOpenDictionary/);
-assert.match(back, /renderAudio\(reading/);
+assert.match(back, /renderAudio\(spokenReading\(reading/);
 
 assert.match(styles, /learning-answer-reading-track\.is-current[\s\S]*var\(--sakura\)/);
 assert.match(styles, /learning-answer-reading-track\.is-mastered/);
