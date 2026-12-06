@@ -9,7 +9,7 @@ assert.equal(pilot.schemaVersion, 1);
 assert.equal(pilot.datasetId, "persian-learner-meaning-pilot-n5-v1");
 assert.equal(pilot.status, "draft-unreviewed");
 assert.equal(pilot.reviewPolicy.doNotImportIntoRuntime, true);
-assert.equal(pilot.reviewPolicy.approvedRecordsInThisPilot, 0);
+assert.equal(pilot.reviewPolicy.approvedRecordsInPilot, 0);
 assert.equal(pilot.entries.length, 20);
 assert.equal(new Set(pilot.entries.map(entry => entry.character)).size, 20);
 
@@ -54,5 +54,5 @@ for (const entry of pilot.entries) {
 }
 assert.equal(proposed, 40);
 assert.equal(untranslated, 25);
-assert.equal(pilot.reviewPolicy.approvedRecordsInThisPilot, 0);
+assert.equal(pilot.reviewPolicy.approvedRecordsInPilot, 0);
 console.log("Persian N5 content pilot contract passed: 20 kanji, 40 draft glosses, 25 unmapped glosses, 0 approved records.");
