@@ -34,10 +34,16 @@ async function openFirstKanjiMnemonic(page) {
 
 test("personal mnemonic can be saved, edited, cleared, and survives a reload in Dictionary", async ({ page }) => {
   let delayedPreparedMnemonicRequests = 0;
+  let delayFirstPreparedMnemonic = true;
   await page.route(/prepared-mnemonic-core/, async route => {
-    delayedPreparedMnemonicRequests += 1;
     const response = await route.fetch();
-    await page.waitForTimeout(750);
+    delayedPreparedMnemonicRequests += 1;
+    if (delayFirstPreparedMnemonic) {
+      delayFirstPreparedMnemonic = false;
+      // Use Node's timer rather than page.waitForTimeout so navigation cannot
+      // cancel the route callback while the deliberately delayed import settles.
+      await new Promise(resolve => setTimeout(resolve, 750));
+    }
     await route.fulfill({ response });
   });
 
