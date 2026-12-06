@@ -110,7 +110,9 @@ function toVocabularyEntry(word, selection, dictionary) {
     (kanaOnly || row.appliesToKanji?.includes('*') || row.appliesToKanji?.includes(selection.written))
   ) || null;
   if ((!selectedKanji && !kanaOnly) || !selectedKana) throw new Error('VOCABULARY_SELECTION_READING_MISMATCH');
-  if (!(selectedKanji?.common || selectedKana.common)) throw new Error('VOCABULARY_SELECTION_NOT_COMMON');
+  if (kanaOnly ? !selectedKana.common : (!selectedKanji?.common || !selectedKana.common)) {
+    throw new Error('VOCABULARY_SELECTION_NOT_COMMON');
+  }
 
   const senses = selectedSense(word, selection.written, selection.reading, kanaOnly);
   const glosses = unique(senses.flatMap(sense =>
