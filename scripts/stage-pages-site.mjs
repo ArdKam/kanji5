@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { writeResourceManifest } from "./build-resource-manifest.mjs";
 
 const root=process.cwd();
+await writeResourceManifest(root);
 const site=path.join(root,"_site");
 fs.rmSync(site,{recursive:true,force:true});
 
