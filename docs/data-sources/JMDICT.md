@@ -31,6 +31,10 @@ The script downloads the pinned English common-only archive, verifies its SHA-25
 
 If the upstream archive is temporarily unavailable, the build writes an explicit unavailable pack and continues. It does not silently substitute live third-party dictionary responses.
 
+## Delivery and offline boundary
+
+The Resource Manager described in `docs/LOCAL-RESOURCE-MANAGER.md` currently supports only its three required-for-startup packs and validates them against the fixed Jōyō dataset. It does not yet expose an optional, independently provisioned pack contract. The Vocabulary starter is therefore generated as a separate same-origin static asset and fetched only after the learner opens Vocabulary. The existing service worker's generic same-origin cache-first handler caches the module and pack on first successful request, so subsequent use can be offline. The JMdict archive is SHA-256 verified during the build, and the entry collection checksum is checked by the client before display. This is deliberately not represented as a Resource Manager manifest pack, and it does not participate in service-worker installation or initial startup transfer. A future optional-pack API should be designed in isolation with explicit storage, integrity, activation, failure, and user-consent behavior before migrating this asset.
+
 ## Maintenance
 
 Check the upstream JMdict release and EDRDG licence at least monthly. When a new release is available, update the pinned release, archive URL, dictionary date, and SHA-256 in `scripts/build-vocabulary-starter-pack.mjs`, then regenerate and review the pack. Confirm the attribution and licence terms remain unchanged before publishing an updated dataset.
