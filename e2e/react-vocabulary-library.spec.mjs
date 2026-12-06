@@ -33,6 +33,7 @@ test("Vocabulary Library searches, retrieves readings, and persists evidence thr
     height: node.getBoundingClientRect().height,
   })).filter(button => button.height < 44));
   expect(undersized, JSON.stringify(undersized)).toEqual([]);
+  await page.screenshot({ path: "test-results/vocabulary-library-en-desktop.png", fullPage: true });
 
   const search = library.locator(".vocabulary-search input");
   await search.fill("school");
@@ -64,6 +65,7 @@ test("Vocabulary Library provides Persian RTL presentation and responsive layout
   await expect(library.locator(".vocabulary-row").first()).toBeVisible({ timeout: 20000 });
 
   await page.setViewportSize({ width: 360, height: 800 });
+  await page.screenshot({ path: "test-results/vocabulary-library-fa-mobile.png", fullPage: true });
   const layout = await library.locator(".vocabulary-workspace").evaluate(node => ({
     direction: getComputedStyle(node).direction,
     columns: getComputedStyle(node).gridTemplateColumns,
