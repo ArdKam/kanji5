@@ -41,7 +41,7 @@ function visitManifest(key){
   assert.ok(entry,'Built React manifest references a missing dependency entry: '+key);
   for(const value of [entry.file,...(entry.css||[]),...(entry.assets||[])]) {
     if(typeof value!=='string'||!value)continue;
-    manifestAssets.add(value.replace(/^\\.\\//,''));
+    manifestAssets.add(value.startsWith('./')?value.slice(2):value);
   }
   for(const dependency of [...(entry.imports||[]),...(entry.dynamicImports||[])])visitManifest(dependency);
 }
