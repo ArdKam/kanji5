@@ -44,6 +44,12 @@ export const STARTER_SELECTION = Object.freeze([
   { written:'大きい', reading:'おおきい', level:'N5' },
   { written:'小さい', reading:'ちいさい', level:'N5' },
   { written:'新しい', reading:'あたらしい', level:'N5' },
+  { written:'これ', reading:'これ', level:'N5' },
+  { written:'それ', reading:'それ', level:'N5' },
+  { written:'あれ', reading:'あれ', level:'N5' },
+  { written:'どこ', reading:'どこ', level:'N5' },
+  { written:'だれ', reading:'だれ', level:'N5' },
+  { written:'いつ', reading:'いつ', level:'N5' },
   { written:'便利', reading:'べんり', level:'N4' },
   { written:'必要', reading:'ひつよう', level:'N4' },
   { written:'説明', reading:'せつめい', level:'N4' },
@@ -84,11 +90,11 @@ export function extractJsonFromTarGzip(archiveBytes) {
   throw new Error('VOCABULARY_JMDICT_JSON_NOT_FOUND');
 }
 
-function selectedSense(word, written, reading) {
+function selectedSense(word, written, reading, kanaOnly = false) {
   return (Array.isArray(word.sense) ? word.sense : []).filter(sense => {
     const kanji = Array.isArray(sense.appliesToKanji) ? sense.appliesToKanji : [];
     const kana = Array.isArray(sense.appliesToKana) ? sense.appliesToKana : [];
-    const kanjiMatches = !word.kanji?.length || kanji.includes('*') || kanji.includes(written);
+    const kanjiMatches = kanaOnly || !word.kanji?.length || kanji.includes('*') || kanji.includes(written);
     const kanaMatches = kana.includes('*') || kana.includes(reading);
     return kanjiMatches && kanaMatches;
   });
@@ -98,15 +104,15 @@ function toVocabularyEntry(word, selection, dictionary) {
   const kanjiRows = Array.isArray(word.kanji) ? word.kanji : [];
   const kanaRows = Array.isArray(word.kana) ? word.kana : [];
   const selectedKanji = kanjiRows.find(row => row.text === selection.written) || null;
-  const kanaOnly = kanjiRows.length === 0 && kanaRows.some(row => row.text === selection.reading);
+  const kanaOnly = selection.written === selection.reading && kanaRows.some(row => row.text === selection.reading);
   const selectedKana = kanaRows.find(row =>
     row.text === selection.reading &&
-    (kanaOnly || !row.appliesToKanji?.length || row.appliesToKanji.includes('*') || row.appliesToKanji.includes(selection.written))
+    (kanaOnly || row.appliesToKanji?.includes('*') || row.appliesToKanji?.includes(selection.written))
   ) || null;
   if ((!selectedKanji && !kanaOnly) || !selectedKana) throw new Error('VOCABULARY_SELECTION_READING_MISMATCH');
   if (!(selectedKanji?.common || selectedKana.common)) throw new Error('VOCABULARY_SELECTION_NOT_COMMON');
 
-  const senses = selectedSense(word, selection.written, selection.reading);
+  const senses = selectedSense(word, selection.written, selection.reading, kanaOnly);
   const glosses = unique(senses.flatMap(sense =>
     (Array.isArray(sense.gloss) ? sense.gloss : [])
       .filter(gloss => gloss?.lang === 'eng' && typeof gloss.text === 'string' && gloss.text.trim())
@@ -129,7 +135,7 @@ function toVocabularyEntry(word, selection, dictionary) {
     partOfSpeech: posCodes,
     source: 'jmdict',
     sourceVersion: VOCABULARY_SOURCE.release,
-    sourceId: String(word.id),
+    sourceId: String(word.id) + ':' + selection.written + ':' + selection.reading,
   };
   const normalized = normalizeVocabularyItem(raw, {
     source: 'jmdict',
@@ -140,10 +146,10 @@ function toVocabularyEntry(word, selection, dictionary) {
     ...normalized,
     partOfSpeech: posCodes,
     partOfSpeechLabels,
+    sourceId: String(word.id),
     level: selection.level,
     levelBasis: 'Rinemi curriculum estimate; not an official JLPT vocabulary list',
     common: Boolean(selectedKanji?.common || selectedKana.common),
-    partOfSpeechLabels,
     readingRestrictions: [...(selectedKana.appliesToKanji || [])],
     persianMeanings: [],
     examples: [],
@@ -163,13 +169,11 @@ export function buildVocabularyPack(dictionary, selection = STARTER_SELECTION) {
         byKey.set(key, candidates);
       }
     }
-    if (!word.kanji?.length) {
-      for (const kana of Array.isArray(word.kana) ? word.kana : []) {
-        const key = kana.text + '\u0000' + kana.text;
-        const candidates = byKey.get(key) || [];
-        candidates.push(word);
-        byKey.set(key, candidates);
-      }
+    for (const kana of Array.isArray(word.kana) ? word.kana : []) {
+      const key = kana.text + '\u0000' + kana.text;
+      const candidates = byKey.get(key) || [];
+      candidates.push(word);
+      byKey.set(key, candidates);
     }
   }
 
