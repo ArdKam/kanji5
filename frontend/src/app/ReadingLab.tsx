@@ -35,6 +35,7 @@ type SavedReadingSession = {
   speechVoiceName?: string;
   sentenceAnnotations?: Record<string, string>;
   sentenceTranslations?: Record<string, string>;
+  sentenceAttempts?: Record<string, boolean>;
   updatedAt: number;
 };
 
@@ -119,6 +120,9 @@ function readSavedReadingSession(): SavedReadingSession | null {
         : {},
       sentenceTranslations: parsed.sentenceTranslations && typeof parsed.sentenceTranslations === "object"
         ? Object.fromEntries(Object.entries(parsed.sentenceTranslations as Record<string, unknown>).slice(-200).map(([key, translation]) => [key, String(translation).trim().slice(0, 1200)]).filter(([, translation]) => Boolean(translation)))
+        : {},
+      sentenceAttempts: parsed.sentenceAttempts && typeof parsed.sentenceAttempts === "object"
+        ? Object.fromEntries(Object.entries(parsed.sentenceAttempts as Record<string, unknown>).slice(-200).filter(([, attempted]) => attempted === true).map(([key]) => [key, true]))
         : {},
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
@@ -215,6 +219,7 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
   const [sentenceAutoplay, setSentenceAutoplay] = useState(false);
   const [sentenceAnnotations, setSentenceAnnotations] = useState<Record<string, string>>(initialSession?.sentenceAnnotations ?? {});
   const [sentenceTranslations, setSentenceTranslations] = useState<Record<string, string>>(initialSession?.sentenceTranslations ?? {});
+  const [sentenceAttempts, setSentenceAttempts] = useState<Record<string, boolean>>(initialSession?.sentenceAttempts ?? {});
   const [translationBusyKey, setTranslationBusyKey] = useState<string | null>(null);
   const [translationUnavailableKey, setTranslationUnavailableKey] = useState<string | null>(null);
   const [annotationEditingKey, setAnnotationEditingKey] = useState<string | null>(null);
@@ -370,12 +375,13 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
         speechVoiceName: speechVoiceName.slice(0, 180),
         sentenceAnnotations: Object.fromEntries(Object.entries(sentenceAnnotations).slice(-200).map(([key, note]) => [key, String(note).slice(0, 600)])),
         sentenceTranslations: Object.fromEntries(Object.entries(sentenceTranslations).slice(-200).map(([key, translation]) => [key, String(translation).slice(0, 1200)])),
+        sentenceAttempts: Object.fromEntries(Object.entries(sentenceAttempts).slice(-200).filter(([, attempted]) => attempted === true)),
         updatedAt: Date.now(),
       } satisfies SavedReadingSession));
     } catch {
       // Reading Lab remains usable when storage is unavailable or full.
     }
-  }, [activeSentenceIndex, audioName, sentenceAnnotations, sentenceTranslations, speechRate, speechVoiceName, subtitleCues, value]);
+  }, [activeSentenceIndex, audioName, sentenceAnnotations, sentenceAttempts, sentenceTranslations, speechRate, speechVoiceName, subtitleCues, value]);
 
   useEffect(() => {
     sentenceAutoplayRef.current = sentenceAutoplay;
@@ -565,9 +571,15 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
     setAnnotationDraft("");
   };
 
+  const markSentenceAttempted = (sentence: ReadingSentence) => {
+    const key = readingSentenceKey(sentence);
+    setSentenceAttempts(current => current[key] ? current : { ...current, [key]: true });
+    setTranslationUnavailableKey(current => current === key ? null : current);
+  };
+
   const translateSentence = async (sentence: ReadingSentence) => {
     const key = readingSentenceKey(sentence);
-    if (sentenceTranslations[key] || translationBusyKey === key) return;
+    if (!sentenceAttempts[key] || sentenceTranslations[key] || translationBusyKey === key) return;
     setTranslationUnavailableKey(null);
     setTranslationBusyKey(key);
     const translation = await fetchSentenceTranslation(sentence);
@@ -585,6 +597,7 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
     setIsAudioPlaying(false);
     setSentenceAnnotations({});
     setSentenceTranslations({});
+    setSentenceAttempts({});
     setAnnotationEditingKey(null);
     setAnnotationDraft("");
     setTranslationUnavailableKey(null);
@@ -764,16 +777,37 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
                     })}
                   </div>
                   <div className="reading-lab-sentence-support">
+                    {!sentenceTranslations[readingSentenceKey(sentence)] ? (
+                      <>
+                        <p className="reading-lab-comprehension-hint">{t("readingLabComprehensionHint", language)}</p>
+                        <div className="reading-lab-sentence-support-actions">
+                          <button
+                            className={"button secondary reading-lab-support-action" + (sentenceAttempts[readingSentenceKey(sentence)] ? " is-active" : "")}
+                            type="button"
+                            disabled={sentenceAttempts[readingSentenceKey(sentence)] === true}
+                            aria-pressed={sentenceAttempts[readingSentenceKey(sentence)] === true}
+                            onClick={() => markSentenceAttempted(sentence)}
+                          >
+                            {t("readingLabMarkAttempted", language)}
+                          </button>
+                          <button
+                            className="button secondary reading-lab-support-action"
+                            type="button"
+                            disabled={sentenceAttempts[readingSentenceKey(sentence)] !== true || translationBusyKey === readingSentenceKey(sentence)}
+                            onClick={() => void translateSentence(sentence)}
+                          >
+                            {translationBusyKey === readingSentenceKey(sentence) ? t("readingLabTranslationLoading", language) : t("readingLabTranslateSentence", language)}
+                          </button>
+                        </div>
+                      </>
+                    ) : null}
+                    {sentenceTranslations[readingSentenceKey(sentence)] ? <p className="reading-lab-sentence-translation"><strong>{t("readingLabTranslation", language)}</strong>{sentenceTranslations[readingSentenceKey(sentence)]}</p> : null}
+                    {translationUnavailableKey === readingSentenceKey(sentence) ? <p className="reading-lab-sentence-support-status" role="status">{t("readingLabTranslationUnavailable", language)}</p> : null}
                     <div className="reading-lab-sentence-support-actions">
-                      <button className="button secondary reading-lab-support-action" type="button" disabled={translationBusyKey === readingSentenceKey(sentence)} onClick={() => void translateSentence(sentence)}>
-                        {translationBusyKey === readingSentenceKey(sentence) ? t("readingLabTranslationLoading", language) : t("readingLabTranslateSentence", language)}
-                      </button>
                       <button className={"button secondary reading-lab-support-action" + (annotationEditingKey === readingSentenceKey(sentence) ? " is-active" : "")} type="button" onClick={() => toggleSentenceAnnotation(sentence)}>
                         {sentenceAnnotations[readingSentenceKey(sentence)] ? t("readingLabEditAnnotation", language) : t("readingLabAddAnnotation", language)}
                       </button>
                     </div>
-                    {sentenceTranslations[readingSentenceKey(sentence)] ? <p className="reading-lab-sentence-translation"><strong>{t("readingLabTranslation", language)}</strong>{sentenceTranslations[readingSentenceKey(sentence)]}</p> : null}
-                    {translationUnavailableKey === readingSentenceKey(sentence) ? <p className="reading-lab-sentence-support-status" role="status">{t("readingLabTranslationUnavailable", language)}</p> : null}
                     {sentenceAnnotations[readingSentenceKey(sentence)] && annotationEditingKey !== readingSentenceKey(sentence) ? <p className="reading-lab-sentence-annotation"><strong>{t("readingLabAnnotation", language)}</strong>{sentenceAnnotations[readingSentenceKey(sentence)]}</p> : null}
                     {annotationEditingKey === readingSentenceKey(sentence) ? (
                       <div className="reading-lab-annotation-editor">
