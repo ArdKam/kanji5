@@ -13,8 +13,8 @@ async function clean(page, language = "en") {
   await expect(page.locator("#root .app-shell")).toBeVisible({ timeout: 20000 });
 }
 
-async function openVocabulary(page, label = "Vocabulary") {
-  await page.getByRole("button", { name: "More", exact: true }).click();
+async function openVocabulary(page, label = "Vocabulary", moreLabel = "More") {
+  await page.getByRole("button", { name: moreLabel, exact: true }).click();
   const menu = page.locator("#header-tools-menu");
   await expect(menu).toHaveClass(/open/);
   await menu.getByRole("button", { name: label, exact: true }).click();
@@ -59,7 +59,7 @@ test("Vocabulary Library searches, retrieves readings, and persists evidence thr
 
 test("Vocabulary Library provides Persian RTL presentation and responsive layout", async ({ page }) => {
   await clean(page, "fa");
-  const library = await openVocabulary(page, "واژگان");
+  const library = await openVocabulary(page, "واژگان", "بیشتر");
   await expect(library).toHaveAttribute("dir", "rtl");
   await expect(library.getByRole("heading", { name: "واژگان", exact: true })).toBeVisible();
   await expect(library.locator(".vocabulary-row").first()).toBeVisible({ timeout: 20000 });
