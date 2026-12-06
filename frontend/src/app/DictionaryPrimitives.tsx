@@ -1,7 +1,7 @@
 import { t, type Language } from "./i18n";
 import { JapaneseAudioButton } from "./JapaneseAudioButton";
 
-export function DictionaryAudio({ value, label, scopeKey }: { value: string; label: string; scopeKey: string }) {
+export function DictionaryAudio({ value, label, scopeKey = value }: { value: string; label: string; scopeKey?: string }) {
   return (
     <JapaneseAudioButton
       value={value}
