@@ -31,7 +31,7 @@ assert.ok(reactEntry,'Built React manifest must describe kanji5-react.js.');
 assert.ok(fs.existsSync('react-dist/kanji5-react.css'),'Stable React stylesheet must exist in the built artifact.');
 const manifestAssets=new Set();
 const manifestVisited=new Set();
-const isOptionalLazyEntry=key=>/(^|\\/)VocabularyLibrary\\.tsx$/.test(String(key));
+const isOptionalLazyEntry=key=>String(key).endsWith('VocabularyLibrary.tsx');
 const optionalVocabularyEntry=Object.entries(reactManifest).find(([key])=>isOptionalLazyEntry(key));
 assert.ok(optionalVocabularyEntry,'Built React manifest must contain the independently loaded Vocabulary Library chunk.');
 function visitManifest(key){
