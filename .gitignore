@@ -8,3 +8,4 @@ kanji-joyo.json
 
 # Generated public-release security vendor artifact.
 vendor/supabase-js-2.117.2.js
+/resources/manifest.json
