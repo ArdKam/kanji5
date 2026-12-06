@@ -92,9 +92,39 @@ try {
       onboarding.waitFor({ state: 'visible', timeout: 30000 }),
       appShell.waitFor({ state: 'visible', timeout: 30000 }),
     ]);
-    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-    if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
-      throw new Error('LIVE_OFFLINE_GATE_NO_SERVICE_WORKER_CONTROLLER');
+    const serviceWorkerState = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(resolve => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+            resolve();
+          };
+          const onControllerChange = () => {
+            if (navigator.serviceWorker.controller) finish();
+          };
+          const timer = setTimeout(finish, 15000);
+          navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+          onControllerChange();
+        });
+      }
+      return {
+        scope: registration.scope,
+        controllerUrl: navigator.serviceWorker.controller?.scriptURL || null,
+        controllerState: navigator.serviceWorker.controller?.state || null,
+        activeUrl: registration.active?.scriptURL || null,
+        activeState: registration.active?.state || null,
+        waitingState: registration.waiting?.state || null,
+        installingState: registration.installing?.state || null,
+        registrationFailure: window.__KANJI5_SW_REGISTRATION_FAILED__ || null,
+      };
+    });
+    if (!serviceWorkerState.controllerUrl) {
+      throw new Error('LIVE_OFFLINE_GATE_NO_SERVICE_WORKER_CONTROLLER:' + JSON.stringify(serviceWorkerState));
     }
 
     if (await onboarding.isVisible().catch(() => false)) {
