@@ -10,6 +10,13 @@ export type LearningCardExample = {
   reviewStatus?: "verified" | "unreviewed" | "rejected" | "unavailable" | "unknown";
 };
 
+function spokenReading(value: string) {
+  const cleaned = value.normalize("NFKC").replace(/[.\\-・\\s]/g, "");
+  return cleaned.replace(/[\\u30A1-\\u30F6]/g, character =>
+    String.fromCharCode(character.charCodeAt(0) - 0x60)
+  );
+}
+
 export function LearningCardBack({
   character,
   language,
@@ -82,19 +89,21 @@ export function LearningCardBack({
               <span className="learning-answer-reading-label">{typeLabel}</span>
               <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{reading}</bdi>
               <span className="learning-answer-reading-status">{status}</span>
-              {renderAudio(reading,t("playReading",language)+" "+reading)}
+              {renderAudio(spokenReading(reading),t("playReading",language)+" "+reading)}
             </div>;
           }):<>
             {onReadings.length ? (
               <div className="learning-answer-reading">
                 <span className="learning-answer-reading-label">{t("dictionaryOn", language)}</span>
                 <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{onReadings[0]}</bdi>
+                {renderAudio(spokenReading(onReadings[0]),t("playReading",language)+" "+onReadings[0])}
               </div>
             ) : null}
             {kunReadings.length ? (
               <div className="learning-answer-reading">
                 <span className="learning-answer-reading-label">{t("dictionaryKun", language)}</span>
                 <bdi className="learning-answer-reading-value" lang="ja" dir="ltr">{kunReadings[0]}</bdi>
+                {renderAudio(spokenReading(kunReadings[0]),t("playReading",language)+" "+kunReadings[0])}
               </div>
             ) : null}
           </>}
@@ -121,7 +130,7 @@ export function LearningCardBack({
                   <span className="learning-answer-example-reading" lang="ja" dir="ltr">{example.reading}</span>
                 ) : null}
               </div>
-              {example.reading ? renderAudio(example.reading, t("playWordPronunciation", language)) : null}
+              {example.reading ? renderAudio(spokenReading(example.reading), t("playWordPronunciation", language)) : null}
             </div>
             {example.meaning ? (
               <div className="learning-answer-example-meaning" lang={exampleLanguage} dir={exampleDirection}>
