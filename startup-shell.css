@@ -66,3 +66,49 @@
   .kanji5-startup-line, .kanji5-startup-dot { animation: none; }
   .kanji5-startup-error-action { transition: none !important; }
 }
+/* Defense in depth for static hosting that cannot set HTTP framing headers.
+   A real X-Frame-Options or CSP frame-ancestors response header is still required. */
+html.kanji5-is-framed,
+html.kanji5-is-framed body {
+  min-height: 100%;
+  overflow: hidden !important;
+}
+html.kanji5-is-framed body > *:not(#kanji5-frame-guard) {
+  display: none !important;
+}
+#kanji5-frame-guard {
+  position: fixed;
+  z-index: 2147483647;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(24px, 6vw, 56px);
+  background: #f6f3eb;
+  color: #25231f;
+  text-align: center;
+  direction: ltr;
+  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+#kanji5-frame-guard h1 {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 30px);
+  line-height: 1.25;
+}
+#kanji5-frame-guard p {
+  max-width: 620px;
+  margin: 0;
+  color: #5e5a52;
+  font-family: "Vazirmatn", "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.9;
+}
+html[data-theme="dark"] #kanji5-frame-guard {
+  background: #191a1b;
+  color: #f1eee7;
+}
+html[data-theme="dark"] #kanji5-frame-guard p {
+  color: #c3beb4;
+}

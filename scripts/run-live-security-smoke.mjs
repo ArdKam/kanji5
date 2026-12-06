@@ -383,6 +383,14 @@ async function auditBrowserBehavior(httpEvidence) {
             const style = getComputedStyle(el);
             return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
           })(),
+          frameGuardVisible: (() => {
+            const el = document.querySelector("#kanji5-frame-guard");
+            if (!el) return false;
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
+          })(),
+          htmlFrameGuardClass: document.documentElement.classList.contains("kanji5-is-framed"),
           frameElementPresent: Boolean(window.frameElement),
           isTopLevel: window.self === window.top,
           bodyTextPrefix: (document.body?.innerText || "").slice(0, 160)
@@ -393,15 +401,24 @@ async function auditBrowserBehavior(httpEvidence) {
       warn("IFRAME_DIAGNOSTIC_ERROR", String(error?.message || error));
     }
 
+    const frameGuardVisible = Boolean(iframeDiagnostics?.frameGuardVisible);
     if (appRenderedInsideFrame) {
       fail("BROWSER_CLICKJACKING_FRAME_BLOCK", "HIGH", "The production app rendered inside a cross-origin iframe; browser framing was not blocked.");
-    } else if (httpEvidence.clickjackingHeader) {
-      pass("BROWSER_CLICKJACKING_FRAME_BLOCK", "Target did not render inside the iframe and an effective HTTP framing header was present.");
+    } else if (frameGuardVisible) {
+      pass("BROWSER_FRAME_GUARD_DEFENSE_IN_DEPTH", "The embedded document hid the app and displayed its frame warning before application startup; this does not replace an HTTP framing policy.");
     } else {
-      // Absence of a framing policy is directly verified from the production HTTP headers.
-      // Whether an attacker can render the full UI remains a separate browser/runtime question.
-      fail("CLICKJACKING_RESPONSE_POLICY_MISSING", "HIGH", "No effective HTTP X-Frame-Options or CSP frame-ancestors directive exists on the production response.");
-      warn("BROWSER_IFRAME_EMBEDDING_INCONCLUSIVE", "The page returned HTTP " + String(iframeResponseStatus) + " but the app shell did not visibly render inside the iframe. Diagnostics: " + JSON.stringify(iframeDiagnostics));
+      warn("BROWSER_FRAME_GUARD_UNVERIFIED", "The frame guard was not visible in the embedded document. Diagnostics: " + JSON.stringify(iframeDiagnostics));
+    }
+
+    if (httpEvidence.clickjackingHeader) {
+      pass("BROWSER_CLICKJACKING_RESPONSE_POLICY", "An effective HTTP X-Frame-Options or CSP frame-ancestors directive was present.");
+    } else {
+      // Client-side frame guarding is defense in depth only. It can be disabled
+      // or bypassed by hostile sandboxing and cannot replace a response policy.
+      fail("CLICKJACKING_RESPONSE_POLICY_MISSING", "HIGH", "No effective HTTP X-Frame-Options or CSP frame-ancestors directive exists on the production response; the JavaScript frame guard is not an equivalent control.");
+      if (!frameGuardVisible) {
+        warn("BROWSER_IFRAME_EMBEDDING_INCONCLUSIVE", "The page returned HTTP " + String(iframeResponseStatus) + " but neither a visible app shell nor a visible frame guard was observed. Diagnostics: " + JSON.stringify(iframeDiagnostics));
+      }
     }
     await parent.close();
   } finally {

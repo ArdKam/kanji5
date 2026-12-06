@@ -6,6 +6,22 @@ Current `main`: the latest documentation-reconciliation commit on `main`; exact-
 R12 PR: #468 — merged at `fa37b536a50cf120b8f20062adcab57fc50d4bf2`  
 Status: **NOT COMPLETE**
 
+## Current production evidence — 2026-12-07
+
+The current production baseline is `main` at `caad5f98e8e0475a6e9bf4fb8ce242b9e05904ee`.
+
+- GitHub Pages deployment run #1753 (`47697285849`) completed successfully for that exact SHA.
+- The deployed homepage, React entry, service worker, resource manifest, React JS/CSS, and pinned Supabase runtime returned HTTP 200. The deployment workflow compared staged and live SHA-256 values for each checked asset; all matched.
+- The live offline/core-product smoke passed and captured the desktop/mobile Learning Card back.
+- The automatic live security audit then ran against the deployed origin. It confirmed HSTS, the restrictive CSP meta policy, blocked inline script and handler injection, inert reflected/stored mnemonic XSS payloads, private source maps (HTTP 404), and denial of the unauthenticated Supabase learner-state read (HTTP 401).
+- The same audit still reports three real response-header blockers: no HTTP `Content-Security-Policy` header, no `X-Content-Type-Options: nosniff`, and no HTTP `X-Frame-Options` or CSP `frame-ancestors` policy. A CSP meta element cannot provide `frame-ancestors`.
+
+GitHub's Pages maintainers have stated that custom response headers are not supported by Pages; see [GitHub Community discussion #54257](https://github.com/orgs/community/discussions/54257). A repository `_headers` file therefore cannot be treated as an applied control on this host. The current GitHub Pages origin does not expose a server/CDN configuration layer for these headers.
+
+A same-origin JavaScript frame guard is being added as defense in depth: it hides the application and displays a warning when the page is embedded. This is **not** equivalent to a response header and does not clear the clickjacking blocker; client-side code can be disabled or restricted by hostile iframe sandboxing. The HTTP header findings remain open.
+
+**Required to clear the remaining header blockers:** choose a header-capable hosting origin or place a controlled proxy/CDN in front of a custom domain, then configure and verify the headers on live responses. This changes hosting/origin and may affect the service-worker scope, Supabase redirect allowlist, and OAuth callback URLs; it is not being changed implicitly in this repository-only task.
+
 R12 repository hardening is landed on `main`. This document records only verified repository/production evidence; it does not treat an old PR or prior release candidate as current-main verification.
 
 ## Verified findings and fixes
