@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 
 const site=path.resolve("_site");
 assert.ok(fs.existsSync(site),"PAGES_SITE_MISSING");
@@ -19,12 +20,35 @@ const required=[
   "kanji-data.json",
   "kanji-components.json",
   "kanji-visual-structure.json",
+  "resources/manifest.json",
   "vendor/ts-fsrs-5.4.1.mjs",
   "vendor/supabase-js-2.117.2.js"
 ];
 for(const relative of required){
   assert.ok(fs.existsSync(path.join(site,relative)),"PAGES_SITE_REQUIRED_ASSET_MISSING: "+relative);
 }
+
+const resourceManifest=JSON.parse(fs.readFileSync(path.join(site,"resources/manifest.json"),"utf8"));
+assert.equal(resourceManifest.schemaVersion,1,"PAGES_SITE_RESOURCE_MANIFEST_SCHEMA_INVALID");
+assert.match(resourceManifest.manifestVersion,/^[a-f0-9]{64}$/,"PAGES_SITE_RESOURCE_MANIFEST_VERSION_INVALID");
+assert.equal(resourceManifest.dataset?.count,2136,"PAGES_SITE_RESOURCE_DATASET_COVERAGE_INVALID");
+assert.ok(Array.isArray(resourceManifest.packs)&&resourceManifest.packs.length>=1,"PAGES_SITE_RESOURCE_PACKS_MISSING");
+const resourcePackIds=new Set();
+for(const pack of resourceManifest.packs){
+  assert.ok(pack?.id&&!resourcePackIds.has(pack.id),"PAGES_SITE_RESOURCE_PACK_ID_DUPLICATE");
+  resourcePackIds.add(pack.id);
+  assert.match(pack.version,/^[a-f0-9]{64}$/,"PAGES_SITE_RESOURCE_PACK_VERSION_INVALID");
+  assert.ok(Array.isArray(pack.resources)&&pack.resources.length,"PAGES_SITE_RESOURCE_PACK_EMPTY");
+  for(const resource of pack.resources){
+    const relative=String(resource?.url||"").replace(/^\.\//,"");
+    assert.ok(relative&&!relative.includes(".."),"PAGES_SITE_RESOURCE_URL_INVALID");
+    const bytes=fs.readFileSync(path.join(site,relative));
+    const hash=createHash("sha256").update(bytes).digest("hex");
+    assert.equal(bytes.byteLength,resource.sizeBytes,"PAGES_SITE_RESOURCE_SIZE_MISMATCH: "+relative);
+    assert.equal(hash,resource.sha256,"PAGES_SITE_RESOURCE_HASH_MISMATCH: "+relative);
+  }
+}
+assert.ok(resourcePackIds.has("core-kanji"),"PAGES_SITE_CORE_KANJI_PACK_MISSING");
 
 const visualStructure=JSON.parse(fs.readFileSync(path.join(site,"kanji-visual-structure.json"),"utf8"));
 assert.equal(visualStructure.schema,"kanji-visual-structure/v1","PAGES_SITE_VISUAL_STRUCTURE_SCHEMA_INVALID");
