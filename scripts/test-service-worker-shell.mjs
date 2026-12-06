@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+
+const manifestBuild=spawnSync(process.execPath,['scripts/build-resource-manifest.mjs'],{stdio:'inherit'});
+assert.equal(manifestBuild.status,0,'Resource manifest must be generated before checking the service-worker shell.');
 
 const sw=fs.readFileSync('sw.js','utf8');
 assert.match(sw,/react-dist\/manifest\.json/,'Service worker must know the public React manifest');
@@ -52,9 +56,22 @@ assert.ok(Array.isArray(shell)&&shell.length>0,'Service worker SHELL must be non
 for(const required of ['./v2-domain-core.js','./v2-evidence-core.js','./v2-relationship-core.js','./v2-scheduling-core.js','./v2-observability.js','./rinemi-logo.svg','./rinemi-logo-dark.svg','./rinemi-logo-mono.svg','./rinemi-mark.svg']){
   assert.ok(shell.includes(required),`Service worker SHELL must precache ${required}`);
 }
-assert.ok(!shell.includes("./kanji-visual-structure.json"),"Large canonical visual data must not be cached twice in the shell and data caches");
-assert.ok(sw.includes("c.addAll(['./kanji-data.json','./kanji-components.json','./kanji-visual-structure.json'])"),"Canonical visual structure must be precached in the offline data cache");
-assert.ok(sw.includes("u.pathname.endsWith('/kanji-visual-structure.json')"),"Canonical visual structure requests must be served from the data cache");
+assert.ok(shell.includes("./resources/manifest.json"),"The versioned resource manifest must be part of the installed shell.");
+assert.ok(fs.existsSync("resources/manifest.json"),"The build-generated resource manifest must exist.");
+for(const asset of ["./kanji-data.json","./kanji-components.json","./kanji-visual-structure.json","./kanji-radicals.json","./kanji-radical-map.json"]){
+  assert.ok(!shell.includes(asset),"Managed content assets must not be duplicated in the shell cache: "+asset);
+}
+assert.match(sw,/async function stageResourcePacks\(/,"Service-worker install must stage versioned content packs.");
+assert.match(sw,/resourceResponseMatches\(/,"Every downloaded pack resource must be checked against its SHA-256 and byte size.");
+assert.match(sw,/async function resourceSha256\(/,"The service worker must validate content-derived manifest and pack versions.");
+assert.match(sw,/SW_RESOURCE_PACK_VERSION_MISMATCH/,"A resource manifest with a false pack version must fail closed.");
+assert.match(sw,/SW_RESOURCE_MANIFEST_VERSION_MISMATCH/,"A resource manifest with a false manifest version must fail closed.");
+assert.match(sw,/SW_RESOURCE_REQUIRED_FILE_MISSING/,"The initial offline resource set must be complete before activation.");
+assert.match(sw,/async function activateStagedResourcePacks\(/,"Pack activation must be separate from download/staging.");
+assert.match(sw,/await control\.put\(RESOURCE_ACTIVE_KEY/,"A new pack set must activate through one active-manifest pointer write.");
+assert.match(sw,/async function resourcePackCacheFirst\(/,"Managed content requests must use their activated, versioned cache.");
+assert.match(sw,/stageResourcePacks\(\)/,"The candidate service worker must stage the manifest's required packs during install.");
+assert.doesNotMatch(sw,/caches\.open\(DATA_CACHE\)\.then\(c=>c\.addAll/,"Do not mutate the prior active content cache while staging an update.");
 const offlineFallbackLine=sw.split("\n").find(line=>line.includes("offline-content-unavailable"));
 assert.ok(offlineFallbackLine,"Uncached API failure must have an explicit offline fallback response.");
 assert.match(offlineFallbackLine,/status:503/,"Offline API failure must not masquerade as HTTP 200 success.");

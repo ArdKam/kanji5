@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { writeResourceManifest } from "./build-resource-manifest.mjs";
 
 const root=process.cwd();
+await writeResourceManifest(root);
 const site=path.join(root,"_site");
 fs.rmSync(site,{recursive:true,force:true});
 
@@ -19,6 +21,15 @@ const required=new Set([
   "vendor/supabase-js-2.117.2.js",
   ...shell.filter(item=>item!=="./").map(item=>String(item).replace(/^\.\//,""))
 ]);
+required.add("resources/manifest.json");
+const resourceManifest=JSON.parse(fs.readFileSync(path.join(root,"resources/manifest.json"),"utf8"));
+for(const pack of resourceManifest.packs||[]){
+  for(const resource of pack.resources||[]){
+    const relative=String(resource.url||"").replace(/^\.\//,"");
+    if(!relative||relative.includes("..")||path.isAbsolute(relative))throw new Error("RESOURCE_MANIFEST_PATH_INVALID: "+String(resource.url));
+    required.add(relative);
+  }
+}
 required.add("react-dist");
 
 function copy(relative){

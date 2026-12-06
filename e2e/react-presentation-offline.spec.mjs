@@ -29,6 +29,52 @@ test('React presentation supports offline review writes, reload persistence, and
   await expect.poll(() => cacheHas('./react-dist/kanji5-react.js')).toBe(true);
   await expect.poll(() => cacheHas('./react-dist/kanji5-react.css')).toBe(true);
   await expect.poll(() => cacheHas('./app-bootstrap.js')).toBe(true);
+  await expect.poll(() => cacheHas('./resources/manifest.json')).toBe(true);
+
+  const managedContentPaths = [
+    './kanji-data.json',
+    './kanji-components.json',
+    './kanji-visual-structure.json',
+    './kanji-radicals.json',
+    './kanji-radical-map.json',
+  ];
+  for (const resourcePath of managedContentPaths) {
+    await expect.poll(() => cacheHas(resourcePath)).toBe(true);
+  }
+  const activeResourceState = await page.evaluate(async () => {
+    const control = await caches.open('kanji5-resource-control-v1');
+    const activeUrl = new URL('./__kanji5_resource_active_state__', location.href).href;
+    const response = await control.match(activeUrl);
+    if (!response) return null;
+    const state = await response.json();
+    let integrityValid = true;
+    for (const resource of state.resources || []) {
+      const cache = await caches.open(resource.cacheName);
+      const cached = await cache.match(new URL(resource.url, location.href).href);
+      if (!cached) { integrityValid = false; break; }
+      const bytes = await cached.arrayBuffer();
+      if (bytes.byteLength !== resource.sizeBytes) { integrityValid = false; break; }
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+      if (hash !== resource.sha256) { integrityValid = false; break; }
+    }
+    return {
+      manifestVersion: state.manifestVersion,
+      packs: (state.packs || []).map(pack => pack.id).sort(),
+      resources: (state.resources || []).map(resource => resource.url).sort(),
+      integrityValid,
+    };
+  });
+  expect(activeResourceState?.manifestVersion).toMatch(/^[a-f0-9]{64}$/);
+  expect(activeResourceState?.packs).toEqual(['core-kanji', 'radical-reference', 'visual-structure']);
+  expect(activeResourceState?.resources).toEqual([
+    './kanji-components.json',
+    './kanji-data.json',
+    './kanji-radical-map.json',
+    './kanji-radicals.json',
+    './kanji-visual-structure.json',
+  ]);
+  expect(activeResourceState?.integrityValid).toBe(true);
 
   const beforeOfflineReview = await reviewCount();
   await context.setOffline(true);
