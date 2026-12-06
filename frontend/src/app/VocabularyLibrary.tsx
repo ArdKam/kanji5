@@ -18,6 +18,7 @@ type Props = {
 
 type StateFilter = "all" | "unseen" | "introduced" | "retrievable" | "stable";
 type LevelFilter = "all" | "N5" | "N4";
+type CopyText = { [K in keyof typeof copy.en]: string };
 
 const copy = {
   en: {
@@ -128,7 +129,7 @@ const copy = {
   },
 } as const;
 
-const stateLabel = (state: string, text: typeof copy.en) => {
+const stateLabel = (state: string, text: CopyText) => {
   if (state === "introduced") return text.introduced;
   if (state === "retrievable") return text.retrievable;
   if (state === "stable") return text.stable;
@@ -174,7 +175,8 @@ function isAdjective(item: VocabularyLibraryEntry) {
 }
 
 export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
-  const text = copy[language];
+  const text: CopyText = copy[language];
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
   const [pack, setPack] = useState<VocabularyPack | null>(null);
   const [records, setRecords] = useState<Record<string, VocabularyEvidenceRecord>>({});
   const [loading, setLoading] = useState(true);
@@ -247,7 +249,7 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
 
   async function startPractice() {
     const selectedItem = await selectVocabularyItem(filtered);
-    const next = selectedItem || filtered[0] || null;
+    const next = filtered.find(item => item.contentId === selectedItem?.contentId) || filtered[0] || null;
     setPracticeItem(next);
     setPracticeAnswer("");
     setPracticeResult("");
@@ -350,7 +352,7 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
                   <div className="vocabulary-reading-line">
                     <span lang="ja">{showReading ? selected.reading : "••••••"}</span>
                     <button type="button" className="vocabulary-quiet" onClick={() => setShowReading(value => !value)}>{showReading ? text.hide : text.reveal}</button>
-                    <button type="button" className="vocabulary-quiet" onClick={() => speakJapanese(selected.reading)} disabled={!("speechSynthesis" in window)}>{text.play}</button>
+                    <button type="button" className="vocabulary-quiet" onClick={() => speakJapanese(selected.reading)} disabled={!canSpeak}>{text.play}</button>
                   </div>
                   <p className="vocabulary-audio-note">{text.synthetic}</p>
 
