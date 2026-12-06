@@ -1496,6 +1496,7 @@
   transition:border-color var(--ds-motion-hover) ease,background var(--ds-motion-hover) ease,box-shadow var(--ds-motion-hover) ease;
 }
 .reading-lab-sentence-support{grid-column:2;display:grid;gap:7px;margin-top:7px;padding-top:7px;border-top:1px solid color-mix(in srgb,var(--line) 72%,transparent);}
+.reading-lab-comprehension-hint{margin:0;color:var(--mute);font-size:var(--text-xs);line-height:1.5;}
 .reading-lab-sentence-support-actions{display:flex;flex-wrap:wrap;gap:6px;}
 .reading-lab-support-action{min-height:36px;padding:5px 9px;font-size:var(--text-xs);}
 .reading-lab-support-action.is-active{border-color:color-mix(in srgb,var(--ai) 35%,var(--line));background:color-mix(in srgb,var(--ai) 6%,var(--paper));}
