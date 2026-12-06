@@ -7,7 +7,8 @@ export type VocabularyLibraryEntry = {
   reading: string;
   lemma: string;
   glosses: string[];
-  partOfSpeech: VocabularyPartOfSpeech[];
+  partOfSpeech: string[];
+  partOfSpeechLabels: VocabularyPartOfSpeech[];
   linkedKanji: string[];
   provenance: { source: string; sourceVersion: string | null; sourceId: string | null };
   source: string;
