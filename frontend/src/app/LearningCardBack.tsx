@@ -11,8 +11,8 @@ export type LearningCardExample = {
 };
 
 function spokenReading(value: string) {
-  const cleaned = value.normalize("NFKC").replace(/[.\\-・\\s]/g, "");
-  return cleaned.replace(/[\\u30A1-\\u30F6]/g, character =>
+  const cleaned = value.normalize("NFKC").replace(/[.・\\s-]/g, "");
+  return cleaned.replace(/[ァ-ヶ]/g, character =>
     String.fromCharCode(character.charCodeAt(0) - 0x60)
   );
 }
