@@ -16,6 +16,8 @@ const RESOURCE_PACK_CACHE_PREFIX='kanji5-resource-pack-';
 const RESOURCE_ACTIVE_KEY=new URL('./__kanji5_resource_active_state__',self.location.href).href;
 const RESOURCE_STAGE_KEY=new URL('./__kanji5_resource_stage_state__',self.location.href).href;
 const MANAGED_RESOURCE_FILES=new Set(['kanji-data.json','kanji-components.json','kanji-visual-structure.json','kanji-radicals.json','kanji-radical-map.json']);
+const VERIFIED_RESOURCE_KEYS=new Set();
+function verifiedResourceKey(resource){return resource.cacheName+'|'+resource.url+'|'+resource.sha256}
 
 function resourcePackCacheName(pack){return RESOURCE_PACK_CACHE_PREFIX+pack.id+'-'+pack.version}
 function resourceStageCacheName(){return RESOURCE_STAGE_CACHE_PREFIX+BUILD_ID}
@@ -151,6 +153,7 @@ async function activateStagedResourcePacks(){
     if(!response||!await resourceResponseMatches(response,resource)){
       throw new Error('SW_RESOURCE_STAGED_RESOURCE_INVALID:'+resource.url);
     }
+    VERIFIED_RESOURCE_KEYS.add(verifiedResourceKey(resource));
   }
   const control=await caches.open(RESOURCE_CONTROL_CACHE);
   await control.put(RESOURCE_ACTIVE_KEY,new Response(JSON.stringify(state),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'} }));
@@ -170,14 +173,21 @@ async function resourcePackCacheFirst(request){
   const cache=await caches.open(resource.cacheName);
   const key=absoluteResourceUrl(resource).href;
   const cached=await cache.match(key,{ignoreSearch:true});
-  if(cached&&await resourceResponseMatches(cached,resource))return cached;
-  if(cached)await cache.delete(key);
+  if(cached){
+    const verificationKey=verifiedResourceKey(resource);
+    if(VERIFIED_RESOURCE_KEYS.has(verificationKey)||await resourceResponseMatches(cached,resource)){
+      VERIFIED_RESOURCE_KEYS.add(verificationKey);
+      return cached;
+    }
+    await cache.delete(key);
+  }
   try{
     const fresh=await fetch(request);
     if(!await resourceResponseMatches(fresh,resource)){
       return new Response(JSON.stringify({error:'resource-integrity-failure'}),{status:502,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Kanji5-Resource-Integrity-Failure':'1'}});
     }
     await cache.put(key,fresh.clone());
+    VERIFIED_RESOURCE_KEYS.add(verifiedResourceKey(resource));
     return fresh;
   }catch(_){
     return new Response(JSON.stringify({error:'resource-unavailable-offline'}),{status:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Kanji5-Resource-Unavailable':'1'}});
