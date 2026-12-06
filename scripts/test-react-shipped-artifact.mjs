@@ -49,6 +49,10 @@ const lazyReactJsNames=fs.existsSync(reactAssetDirectory)
 const lazyReactJs=lazyReactJsNames.map(name=>fs.readFileSync(reactAssetDirectory+"/"+name,"utf8"));
 const allReactJs=[reactJs,...lazyReactJs].join("\n");
 const hasPreparedMnemonicCoreChunk=lazyReactJsNames.some(name=>/^prepared-mnemonic-core-.*\.js$/.test(name));
+const hasVocabularyLibraryChunk=lazyReactJsNames.some(name=>/vocabularylibrary/i.test(name));
+if(!hasVocabularyLibraryChunk||reactJs.includes('vocabulary-starter-pack.json')) {
+  throw new Error("SHIPPED_REACT_JS_VOCABULARY_LIBRARY_MUST_REMAIN_LAZY");
+}
 if(!/mnemonic-support/.test(allReactJs)||!/prepared-mnemonic-panel/.test(allReactJs)||!hasPreparedMnemonicCoreChunk){
   throw new Error("SHIPPED_REACT_JS_MISSING_MNEMONIC_SUPPORT_OR_PREPARED_MNEMONIC_ASSETS");
 }
