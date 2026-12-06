@@ -162,6 +162,7 @@ export function DictionaryKanjiCard({
     const nextIndex = direction === "next" ? index + 1 : index - 1;
     const nextItem = navItems[nextIndex];
     if (!nextItem) return;
+    cancelJapaneseAudio();
     setNavigationDirection(direction);
     onSelectKanji(nextItem);
   };
