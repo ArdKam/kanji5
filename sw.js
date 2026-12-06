@@ -223,7 +223,7 @@ async function precacheReactManifest(cache){
     const entry=manifest[key];
     if(!entry)throw new Error('SW_REACT_DEPENDENCY_MISSING_FROM_MANIFEST:'+key);
     for(const value of [entry.file,...(entry.css||[]),...(entry.assets||[])]){
-      if(typeof value==='string'&&value)urls.add('./react-dist/'+value.replace(/^\\.\\//,''));
+      if(typeof value==='string'&&value)urls.add('./react-dist/'+(value.startsWith('./')?value.slice(2):value));
     }
     for(const dependency of [...(entry.imports||[]),...(entry.dynamicImports||[])])visit(dependency);
   };
