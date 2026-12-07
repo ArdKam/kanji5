@@ -101,6 +101,15 @@ export function StrokeOrderResourceSettings({ language }: { language: Language }
         <h4 id="stroke-order-library-title">{t("strokeOrderLibraryTitle", language)}</h4>
         <p>{t("strokeOrderLibraryDescription", language)}</p>
         <p>{t("strokeOrderLibraryTransfer", language)}</p>
+        <p className="settings-offline-resource-attribution">
+          <a href="https://github.com/KanjiVG/kanjivg/tree/422b5538595676da918c288a4230cb5e22a1ee7e/kanji" target="_blank" rel="noreferrer">
+            {t("strokeOrderLibraryAttribution", language)}
+          </a>
+          <span aria-hidden="true"> · </span>
+          <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">
+            {t("strokeOrderLibraryLicense", language)}
+          </a>
+        </p>
       </div>
 
       {checking ? (
