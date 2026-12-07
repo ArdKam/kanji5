@@ -188,6 +188,7 @@ export async function buildStrokeOrderInventory(catalog, inputOptions = {}) {
       status: row.status,
       error: row.error || null,
     })),
+    ...(inputOptions.includePack === true ? { pack: combinedPack } : {}),
   };
 }
 
