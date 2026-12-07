@@ -188,6 +188,7 @@ jobs:
           verify_live_matches_staged "$base/sw.js" _site/sw.js /tmp/kanji5-live-sw.js
           verify_live_matches_staged "$base/v2-vocabulary-learning-core.js" _site/v2-vocabulary-learning-core.js /tmp/kanji5-live-vocabulary-learning-core.js
           verify_live_matches_staged "$base/resources/manifest.json" _site/resources/manifest.json /tmp/kanji5-live-resource-manifest.json
+          verify_live_matches_staged "$base/stroke-order-pack.json" _site/stroke-order-pack.json /tmp/kanji5-live-stroke-order-pack.json
           verify_live_matches_staged "$base/react-dist/kanji5-react.js" _site/react-dist/kanji5-react.js /tmp/kanji5-live-react.js
           verify_live_matches_staged "$base/react-dist/kanji5-react.css" _site/react-dist/kanji5-react.css /tmp/kanji5-live-react.css
           verify_live_matches_staged "$base/vendor/supabase-js-2.117.2.js" _site/vendor/supabase-js-2.117.2.js /tmp/kanji5-live-supabase.js
