@@ -231,6 +231,7 @@ async function main() {
   console.log("KanjiVG inventory: " + report.summary.available + "/" + report.catalogCount + " assets available.");
   console.log("Raw SVG total: " + size(report.summary.totalRawBytes));
   console.log("Per-file gzip total: " + size(report.summary.totalPerFileGzipBytes));
+  console.log("Per-file Brotli total: " + size(report.summary.totalPerFileBrotliBytes));
   console.log("Combined JSON pack: " + size(report.summary.combinedJsonPackBytes) +
     " raw / " + size(report.summary.combinedJsonPackGzipBytes) + " gzip / " +
     size(report.summary.combinedJsonPackBrotliBytes) + " Brotli.");
