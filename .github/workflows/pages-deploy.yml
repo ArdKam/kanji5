@@ -82,6 +82,9 @@ jobs:
       - name: Dependency audit (root)
         run: npm audit --audit-level=high --no-fund
 
+      - name: Run root contract/unit suite
+        run: npm test
+
       - name: Cache generated optional stroke-order resource
         id: stroke_order_cache
         uses: actions/cache@v4
