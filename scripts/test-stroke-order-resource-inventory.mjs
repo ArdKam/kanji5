@@ -85,4 +85,35 @@ const retried = await buildStrokeOrderInventory(
 assert.equal(retried.complete, true);
 assert.equal(retryCalls, 2);
 
+
+let permanentFailureCalls = 0;
+const permanentFailure = await buildStrokeOrderInventory(
+  [{ character: "日" }],
+  {
+    fetchImpl: async () => {
+      permanentFailureCalls += 1;
+      return { ok: false, status: 400 };
+    },
+    concurrency: 1,
+    maxRetries: 3,
+  }
+);
+assert.equal(permanentFailure.complete, false);
+assert.equal(permanentFailureCalls, 1, "Non-retryable HTTP errors must not be retried");
+
+let invalidSvgCalls = 0;
+const invalidSvg = await buildStrokeOrderInventory(
+  [{ character: "日" }],
+  {
+    fetchImpl: async () => {
+      invalidSvgCalls += 1;
+      return { ok: true, status: 200, text: async () => "<svg><path d='M0'/></svg>" };
+    },
+    concurrency: 1,
+    maxRetries: 3,
+  }
+);
+assert.equal(invalidSvg.complete, false);
+assert.equal(invalidSvgCalls, 1, "Invalid pinned SVG content must fail immediately rather than be re-downloaded");
+
 console.log("KanjiVG stroke-order resource inventory contracts passed.");
