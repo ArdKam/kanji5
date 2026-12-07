@@ -87,6 +87,18 @@ export function parseKanjiVgTarGzip(archiveInput) {
 function measureJsonPack(rows, source, shardCount) {
   const sorted = rows.slice().sort((a, b) => a.codePoint - b.codePoint);
   const shards = [];
+  if (!sorted.length) {
+    return {
+      requestedShardCount: 0,
+      actualShardCount: 0,
+      entryCount: 0,
+      rawBytes: 0,
+      gzipBytes: 0,
+      largestShardRawBytes: 0,
+      largestShardGzipBytes: 0,
+      shards,
+    };
+  }
   const count = Math.max(1, Math.min(Number(shardCount) || 1, sorted.length));
 
   for (let index = 0; index < count; index += 1) {
@@ -182,11 +194,12 @@ export function buildStrokeOrderInventory(kanjiData, archiveBytes, options = {})
   const assetManifest = assets.map(({ svgText, ...row }) => row);
   const archiveBuffer = Buffer.isBuffer(archiveBytes) ? archiveBytes : Buffer.from(archiveBytes);
 
+  const complete = missing.length === 0 && parsedArchive.duplicateFiles.length === 0;
   return {
     schemaVersion: 1,
     kind: "kanjivg-stroke-order-resource-inventory",
-    status: missing.length === 0 ? "complete" : "incomplete",
-    complete: missing.length === 0,
+    status: complete ? "complete" : "incomplete",
+    complete,
     source: {
       repository: KANJIVG_SOURCE.repository,
       commit: sourceCommit,
