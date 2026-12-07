@@ -114,7 +114,7 @@ test('data trust: backup round-trip restores state and rejects tampered backup w
   });
   await expect(settingsAfterRestore.getByRole('alert')).toBeVisible({ timeout: 10000 });
   await settingsAfterRestore.getByRole('button', { name: 'Restore backup', exact: true }).click();
-  await expect(settingsAfterRestore.locator('[role="status"]')).toContainText(/invalid or from an unsupported version|نامعتبر/iu);
+  await expect(settingsAfterRestore.locator('.settings-data-backup-status')).toContainText(/invalid or from an unsupported version|نامعتبر/iu);
   await expect.poll(() => page.evaluate(() => window.__KANJI5_STATE__.loadState().settings.dailyGoal)).toBe(73);
 });
 
