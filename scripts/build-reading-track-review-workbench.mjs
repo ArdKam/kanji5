@@ -8,7 +8,7 @@ export const READING_FREQUENCY_SOURCE = Object.freeze({
   version: "2026",
   license: "CC BY 4.0",
   pageUrl: "https://shiberu.app/japanese-frequency-list",
-  downloadUrl: "https://shiberu.app/data/frequency/ja-frequency-2026.tsv",
+  downloadUrl: "https://shiberu.app/data/frequency/ja-frequency-latest.tsv",
   credit: "Shiberu Japanese Word Frequency List 2026 by Shiberu (https://shiberu.app/japanese-frequency-list), licensed under CC BY 4.0.",
 });
 
