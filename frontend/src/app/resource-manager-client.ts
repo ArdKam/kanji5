@@ -44,7 +44,7 @@ export async function getStrokeOrderPackStatus(): Promise<StrokeOrderPackStatus>
     const timeout = globalThis.setTimeout(() => {
       channel.port1.close();
       reject(new Error("RESOURCE_STATUS_TIMEOUT"));
-    }, 15000);
+    }, 3500);
     channel.port1.onmessage = (event: MessageEvent<WorkerReply>) => {
       const message = event.data;
       if (message?.kind === "status") {
