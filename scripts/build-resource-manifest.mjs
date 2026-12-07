@@ -23,6 +23,11 @@ const PACK_DEFINITIONS = Object.freeze([
     requiredForStartup: true,
     files: ["kanji-radicals.json", "kanji-radical-map.json"],
   },
+  {
+    id: "stroke-order-library",
+    requiredForStartup: false,
+    files: ["stroke-order-pack.json"],
+  },
 ]);
 
 function sha256(value) {
@@ -53,6 +58,17 @@ export async function buildResourceManifest(root = DEFAULT_ROOT) {
 
   const packs = [];
   for (const definition of PACK_DEFINITIONS) {
+    if (!definition.requiredForStartup) {
+      const optionalFilesAvailable = await Promise.all(definition.files.map(async relativePath => {
+        try {
+          await fs.access(path.join(root, relativePath));
+          return true;
+        } catch {
+          return false;
+        }
+      }));
+      if (!optionalFilesAvailable.every(Boolean)) continue;
+    }
     const resources = [];
     for (const relativePath of definition.files) {
       const absolutePath = path.join(root, relativePath);
