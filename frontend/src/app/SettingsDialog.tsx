@@ -3,6 +3,7 @@ import { usePageDialog } from "./usePageDialog";
 import { t, type Language } from "./i18n";
 import { DataBackup } from "./DataBackup";
 import { LocalDataErasure } from "./LocalDataErasure";
+import { StrokeOrderResourceSettings } from "./StrokeOrderResourceSettings";
 import type { Settings, Snapshot } from "./engine";
 
 type NumberSettingProps = {
@@ -304,6 +305,13 @@ export function SettingsDialog({
           <DataBackup language={language} />
         </section>
 
+
+        <section className="settings-section settings-offline-section" aria-labelledby="settings-offline-heading">
+          <div className="settings-section-heading">
+            <h3 className="eyebrow" id="settings-offline-heading">{t("offlineResources", language)}</h3>
+          </div>
+          <StrokeOrderResourceSettings language={language} />
+        </section>
 
         <section className="settings-section settings-support-section" aria-labelledby="settings-support-heading">
           <div className="settings-section-heading">
