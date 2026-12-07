@@ -4,6 +4,7 @@ import { ComponentLearningPath } from "./ComponentLearningPath";
 import { TraditionalRadical } from "./TraditionalRadical";
 import { HandwritingPractice } from "./HandwritingPractice";
 import { StrokeOrderViewer } from "./StrokeOrderViewer";
+import { StrokeOrderOfflinePackControl } from "./StrokeOrderOfflinePackControl";
 import { DictionaryAudio, DictionaryReading } from "./DictionaryPrimitives";
 import { cancelJapaneseAudio } from "./JapaneseAudioButton";
 import { VocabularyExamples } from "./VocabularyExamples";
@@ -371,6 +372,7 @@ export function DictionaryKanjiCard({
         >
           <div className="dictionary-stroke-order-wrap" style={{ display: "grid", gap: 7 }}>
             <StrokeOrderViewer character={item.character} language={language} />
+            <StrokeOrderOfflinePackControl language={language} />
           </div>
           <HandwritingPractice
             character={item.character}
