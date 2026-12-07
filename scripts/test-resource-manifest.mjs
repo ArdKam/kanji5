@@ -83,6 +83,8 @@ if (optionalPackPresent) {
   assert.equal(packed.catalog?.datasetId, "kanji-joyo");
   assert.equal(packed.catalog?.count, 2136);
   assert.match(packed.catalog?.sha256 || "", /^[a-f0-9]{64}$/);
+  assert.equal(packed.catalog.sha256, onDisk.dataset.sha256,
+    "The optional stroke-order pack must be bound to the exact Jōyō catalog in the resource manifest");
 }
 
 const expectedManifestVersion = createHash("sha256").update(JSON.stringify({
