@@ -64,6 +64,9 @@ async function drawReference(page,canvas,strokes){
 }
 
 async function seedSeenCard(page){
+  // Completing onboarding opens Today home first; explicitly enter Learning
+  // before seeding a seen card for the Practice integration assertion.
+  await page.locator(".experience-nav .experience-tab").first().click();
   const card=page.locator("#root .learning-card");
   await expect(card).toBeVisible({timeout:10000});
   const reveal=card.locator(".learning-card-front .button.primary.wide");
