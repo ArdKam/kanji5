@@ -275,7 +275,8 @@ async function inspectOptionalResourcePack(packId){
     version:pack.version,
     sizeBytes:resource.sizeBytes,
     manifestVersion:manifest.manifestVersion,
-    source:manifest.dataset?.source||null,
+    source:resource.source||null,
+    catalog:resource.catalog||null,
   };
 }
 function sendOptionalPackMessage(port,value){
@@ -393,7 +394,8 @@ self.addEventListener('message',event=>{
   if(data.type==='KANJI5_RESOURCE_PACK_STATUS'){
     const task=inspectOptionalResourcePack(packId)
       .then(status=>sendOptionalPackMessage(port,{kind:'status',...status}))
-      .catch(error=>sendOptionalPackMessage(port,{kind:'error',code:String(error?.message||'RESOURCE_STATUS_FAILED')}));
+      .catch(error=>sendOptionalPackMessage(port,{kind:'error',code:String(error?.message||'RESOURCE_STATUS_FAILED')}))
+      .finally(()=>{try{port.close()}catch(_){}});
     event.waitUntil(task);
     return;
   }
@@ -405,7 +407,7 @@ self.addEventListener('message',event=>{
     const controller=OPTIONAL_RESOURCE_DOWNLOADS.get(downloadKey);
     if(controller)controller.abort();
     sendOptionalPackMessage(port,{kind:'cancel-requested',cancelled:Boolean(controller)});
-    port.close();
+    try{port.close()}catch(_){}
   }
 });
 
