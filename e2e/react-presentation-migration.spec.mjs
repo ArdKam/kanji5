@@ -918,3 +918,26 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
   await expect(dictionary).toBeVisible();
   await expect(dictionary.locator(".dictionary-audio-button").first()).toBeEnabled();
 });
+
+
+test("Dictionary keeps on-demand stroke order available when the optional offline pack is not published",async({page})=>{
+  await clean(page);
+  await enterLearning(page);
+  const card=page.locator("#root .learning-card");
+  await card.locator(".learning-card-front .button.primary.wide").click();
+  await expect(card).toHaveClass(/is-revealed/);
+  await card.locator(".learning-answer-dictionary-link").click();
+
+  const dictionary=page.locator(".dictionary-card-dialog:visible");
+  await expect(dictionary).toBeVisible({timeout:15000});
+  await dictionary.getByRole("tab",{name:"Writing",exact:true}).click();
+  await expect(dictionary.locator("#dictionary-section-panel-writing .dictionary-stroke-order-wrap")).toBeVisible();
+  await expect(dictionary.locator(".stroke-order-offline-pack")).toBeVisible();
+  await expect(dictionary.locator(".stroke-order-offline-pack")).toContainText(
+    "The offline pack is not available in this app version."
+  );
+  await expect(dictionary.locator(".stroke-order-offline-pack-actions button")).toHaveCount(0);
+  // The missing optional pack must not remove the ordinary per-kanji viewer.
+  await expect(dictionary.locator(".stroke-order-panel")).toBeVisible();
+  await expect(dictionary.locator(".stroke-order-offline-pack-error")).toHaveCount(0);
+});
