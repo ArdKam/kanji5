@@ -84,7 +84,7 @@ export function parseKanjiVgTarGzip(archiveInput) {
   return { svgFiles, sourceSvgFileCount, duplicateFiles };
 }
 
-function measureJsonPack(rows, sourceCommit, shardCount) {
+function measureJsonPack(rows, source, shardCount) {
   const sorted = rows.slice().sort((a, b) => a.codePoint - b.codePoint);
   const shards = [];
   const count = Math.max(1, Math.min(Number(shardCount) || 1, sorted.length));
@@ -97,7 +97,13 @@ function measureJsonPack(rows, sourceCommit, shardCount) {
     const entries = Object.fromEntries(chunk.map(row => [row.character, row.svgText]));
     const payload = Buffer.from(JSON.stringify({
       schemaVersion: 1,
-      sourceCommit,
+      source: {
+        repository: source.repository,
+        commit: source.commit,
+        license: source.license,
+        licenseUrl: source.licenseUrl,
+        attribution: source.attribution,
+      },
       entries,
     }), "utf8");
     const compressedBytes = gzipSync(payload, { level: 9 }).byteLength;
@@ -169,9 +175,9 @@ export function buildStrokeOrderInventory(kanjiData, archiveBytes, options = {})
   }
 
   const packRows = assets.map(({ svgText, ...row }) => ({ ...row, svgText }));
-  const singleJsonPack = measureJsonPack(packRows, sourceCommit, 1);
+  const singleJsonPack = measureJsonPack(packRows, KANJIVG_SOURCE, 1);
   const shardedJsonPacks = [4, 8, 16, 32].map(count =>
-    measureJsonPack(packRows, sourceCommit, count)
+    measureJsonPack(packRows, KANJIVG_SOURCE, count)
   );
   const assetManifest = assets.map(({ svgText, ...row }) => row);
   const archiveBuffer = Buffer.isBuffer(archiveBytes) ? archiveBytes : Buffer.from(archiveBytes);
