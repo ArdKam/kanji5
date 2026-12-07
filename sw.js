@@ -247,14 +247,13 @@ async function fetchResourceManifestForOptionalPack(){
   }
 }
 async function inspectOptionalResourcePack(packId){
-  const manifest=await fetchResourceManifestForOptionalPack();
-  const pack=manifest.packs.find(item=>item.id===packId);
-  if(!pack)return {available:false,installed:false,packId,manifestVersion:manifest.manifestVersion};
-  if(pack.requiredForStartup)throw new Error('SW_OPTIONAL_PACK_MARKED_REQUIRED:'+packId);
-  if(pack.id!=='stroke-order-library'||pack.resources.length!==1||pack.resources[0].url!=='./stroke-order-pack.json'){
+  const activeState=await readActiveResourceState();
+  const pack=activeState?.optionalPacks?.find(item=>item.id===packId);
+  if(!pack)return {available:false,installed:false,packId,manifestVersion:activeState?.manifestVersion||null};
+  if(packId!=='stroke-order-library'||pack.resources.length!==1||pack.resources[0].url!=='./stroke-order-pack.json'){
     throw new Error('SW_OPTIONAL_PACK_CONTRACT_INVALID:'+packId);
   }
-  const resource={...pack.resources[0],cacheName:resourcePackCacheName(pack)};
+  const resource=pack.resources[0];
   const active=await readOptionalResourceState();
   let installed=false;
   if(active?.packId===pack.id&&active.version===pack.version&&active.resource?.sha256===resource.sha256){
@@ -274,7 +273,7 @@ async function inspectOptionalResourcePack(packId){
     packId:pack.id,
     version:pack.version,
     sizeBytes:resource.sizeBytes,
-    manifestVersion:manifest.manifestVersion,
+    manifestVersion:activeState.manifestVersion,
     source:resource.source||null,
     catalog:resource.catalog||null,
   };
@@ -318,6 +317,21 @@ async function readOptionalPackResponse(response,resource,controller,port){
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
   const verified=new Response(bytes,{headers:{'Content-Type':resource.contentType||'application/json','Cache-Control':'no-store'}});
   if(!await resourceResponseMatches(verified,resource))throw new Error('SW_OPTIONAL_PACK_INTEGRITY_FAILURE');
+  let payload;
+  try{payload=await verified.clone().json()}catch(_){throw new Error('SW_OPTIONAL_PACK_JSON_INVALID')}
+  if(payload?.schemaVersion!==1||payload?.datasetId!=='kanji5-kanjivg-stroke-order'||payload?.count!==2136||
+    !payload.assets||typeof payload.assets!=='object'||Array.isArray(payload.assets)||Object.keys(payload.assets).length!==2136||
+    payload.source?.commit!=='422b5538595676da918c288a4230cb5e22a1ee7e'||payload.source?.license!=='CC BY-SA 3.0'||
+    !payload.catalog||payload.catalog.datasetId!=='kanji-joyo'||payload.catalog.count!==2136||
+    !/^[a-f0-9]{64}$/.test(String(payload.catalog.sha256||''))){
+    throw new Error('SW_OPTIONAL_PACK_CONTENT_INVALID');
+  }
+  for(const [character,svg] of Object.entries(payload.assets)){
+    if(Array.from(character).length!==1||!/^\\p{Script=Han}$/u.test(character)||
+      typeof svg!=='string'||!svg.includes('<svg')||!svg.includes('<path')){
+      throw new Error('SW_OPTIONAL_PACK_ASSET_INVALID:'+character);
+    }
+  }
   return verified;
 }
 async function downloadOptionalResourcePack(packId,downloadKey,port){
@@ -348,6 +362,7 @@ async function downloadOptionalResourcePack(packId,downloadKey,port){
       verified=await readOptionalPackResponse(fresh,resource,controller,port);
       if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
       await cache.put(key,verified.clone());
+      if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
     }else{
       sendOptionalPackMessage(port,{kind:'progress',loaded:resource.sizeBytes,total:resource.sizeBytes,percent:100});
     }
