@@ -23,6 +23,11 @@ const PACK_DEFINITIONS = Object.freeze([
     requiredForStartup: true,
     files: ["kanji-radicals.json", "kanji-radical-map.json"],
   },
+  {
+    id: "stroke-order",
+    requiredForStartup: false,
+    files: ["kanjivg-stroke-order-pack.json"],
+  },
 ]);
 
 function sha256(value) {
@@ -54,6 +59,21 @@ export async function buildResourceManifest(root = DEFAULT_ROOT) {
   const packs = [];
   for (const definition of PACK_DEFINITIONS) {
     const resources = [];
+    if (!definition.requiredForStartup) {
+      const filePresence = await Promise.all(definition.files.map(async relativePath => {
+        try {
+          await fs.access(path.join(root, relativePath));
+          return true;
+        } catch (error) {
+          if (error?.code === "ENOENT") return false;
+          throw error;
+        }
+      }));
+      if (filePresence.every(present => !present)) continue;
+      if (filePresence.some(present => !present)) {
+        throw new Error("RESOURCE_OPTIONAL_PACK_INCOMPLETE:" + definition.id);
+      }
+    }
     for (const relativePath of definition.files) {
       const absolutePath = path.join(root, relativePath);
       const bytes = await fs.readFile(absolutePath);
