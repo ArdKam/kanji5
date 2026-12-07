@@ -33,6 +33,9 @@ const resourceManifest=JSON.parse(fs.readFileSync(path.join(site,"resources/mani
 assert.equal(resourceManifest.schemaVersion,1,"PAGES_SITE_RESOURCE_MANIFEST_SCHEMA_INVALID");
 assert.match(resourceManifest.manifestVersion,/^[a-f0-9]{64}$/,"PAGES_SITE_RESOURCE_MANIFEST_VERSION_INVALID");
 assert.equal(resourceManifest.dataset?.count,2136,"PAGES_SITE_RESOURCE_DATASET_COVERAGE_INVALID");
+const deployedKanjiBytes=fs.readFileSync(path.join(site,"kanji-data.json"));
+assert.equal(resourceManifest.dataset?.sha256,createHash("sha256").update(deployedKanjiBytes).digest("hex"),
+  "PAGES_SITE_RESOURCE_DATASET_HASH_INVALID");
 assert.ok(Array.isArray(resourceManifest.packs)&&resourceManifest.packs.length>=1,"PAGES_SITE_RESOURCE_PACKS_MISSING");
 const resourcePackIds=new Set();
 for(const pack of resourceManifest.packs){
@@ -62,6 +65,10 @@ assert.equal(strokeOrderPackData.count,2136,"PAGES_SITE_STROKE_ORDER_PACK_COUNT_
 assert.equal(Object.keys(strokeOrderPackData.assets||{}).length,2136,"PAGES_SITE_STROKE_ORDER_PACK_COVERAGE_INVALID");
 assert.equal(strokeOrderPackData.source?.commit,"422b5538595676da918c288a4230cb5e22a1ee7e","PAGES_SITE_STROKE_ORDER_SOURCE_REVISION_INVALID");
 assert.equal(strokeOrderPackData.source?.license,"CC BY-SA 3.0","PAGES_SITE_STROKE_ORDER_LICENSE_INVALID");
+assert.equal(strokeOrderPackData.catalog?.datasetId,"kanji-joyo","PAGES_SITE_STROKE_ORDER_CATALOG_ID_INVALID");
+assert.equal(strokeOrderPackData.catalog?.count,2136,"PAGES_SITE_STROKE_ORDER_CATALOG_COUNT_INVALID");
+assert.equal(strokeOrderPackData.catalog?.sha256,resourceManifest.dataset.sha256,
+  "PAGES_SITE_STROKE_ORDER_CATALOG_HASH_MISMATCH");
 
 const visualStructure=JSON.parse(fs.readFileSync(path.join(site,"kanji-visual-structure.json"),"utf8"));
 assert.equal(visualStructure.schema,"kanji-visual-structure/v1","PAGES_SITE_VISUAL_STRUCTURE_SCHEMA_INVALID");
