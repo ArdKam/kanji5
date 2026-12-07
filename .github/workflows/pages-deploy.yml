@@ -60,6 +60,9 @@ jobs:
       - name: Vendor pinned Supabase browser runtime
         working-directory: .
         run: node scripts/vendor-supabase.mjs
+      - name: Build and verify optional offline stroke-order pack
+        working-directory: .
+        run: node scripts/build-stroke-order-pack.mjs
 
       - name: Typecheck frontend
         working-directory: frontend
