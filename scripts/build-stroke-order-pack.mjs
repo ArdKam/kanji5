@@ -42,9 +42,10 @@ async function main() {
   }
 
   const serialized = JSON.stringify(inventory.pack);
-  await fs.writeFile(OUTPUT, serialized + "\n", "utf8");
-  const byteLength = Buffer.byteLength(serialized, "utf8");
-  const packHash = sha256(Buffer.from(serialized, "utf8"));
+  const bytes = Buffer.from(serialized + "\n", "utf8");
+  await fs.writeFile(OUTPUT, bytes);
+  const byteLength = bytes.byteLength;
+  const packHash = sha256(bytes);
   console.log("Generated stroke-order-pack.json.");
   console.log("Verified SVGs: " + inventory.pack.count + "/2136.");
   console.log("Raw JSON bytes: " + byteLength + " (" + (byteLength / 1048576).toFixed(2) + " MiB).");
