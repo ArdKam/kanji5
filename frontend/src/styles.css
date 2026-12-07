@@ -3665,6 +3665,3 @@ html[lang="fa"] .dialog.secondary-page-dialog.mnemonics-dialog .prepared-mnemoni
 
 /* Modal drawer state: avoid a visibly active bottom dock behind the exclusive More dialog. */
 .experience-nav[inert]{visibility:hidden;pointer-events:none;}
-
-
-/* Optional stroke-order resources: explicit, non-blocking offline installation. */
