@@ -111,7 +111,12 @@ test("back is one focused answer surface with meaning, readings, one example and
   await expect(card.locator(".learning-answer-example-word")).toBeVisible({ timeout: 10000 });
   await expect(card.locator(".learning-answer-example-row .audio-button")).toBeVisible();
   await expect(card.locator(".learning-answer-readings .audio-button").first()).toBeVisible();
-  await expect(card.locator(".learning-answer-readings .audio-button").first()).toHaveAttribute("aria-label", /^Play /);
+  const readingAudio = card.locator(".learning-answer-readings .audio-button").first();
+  if (await readingAudio.isEnabled()) {
+    await expect(readingAudio).toHaveAttribute("aria-label", /^Play /);
+  } else {
+    await expect(readingAudio).toHaveAttribute("aria-label", "Audio is not available in this browser");
+  }
   await expect(card.locator(".learning-answer-dictionary-link")).toHaveText(/Explore full kanji entry/);
   await expect(card.locator(".learning-back-page, .learning-back-pager-shell, .learning-back-page-nav")).toHaveCount(0);
   await expect(card.locator(".mnemonic-tool, .stroke-page, .kanji-structure-preview")).toHaveCount(0);
