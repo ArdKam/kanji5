@@ -655,7 +655,22 @@ type TranslationKey =
   | "accountPersonalMnemonics"
   | "accountActions"
   | "emailReadonly"
-  | "accountOverview";
+  | "accountOverview"
+  | "offlineResources"
+  | "strokeOrderLibraryTitle"
+  | "strokeOrderLibraryDescription"
+  | "strokeOrderLibraryTransfer"
+  | "strokeOrderLibraryInstalled"
+  | "strokeOrderLibraryNotInstalled"
+  | "strokeOrderLibraryDownload"
+  | "strokeOrderLibraryUpdate"
+  | "strokeOrderLibraryDownloading"
+  | "strokeOrderLibraryCancel"
+  | "strokeOrderLibraryRetry"
+  | "strokeOrderLibraryStorageWarning"
+  | "strokeOrderLibraryUnavailable"
+  | "strokeOrderLibraryDownloadError"
+  | "strokeOrderLibraryCancelled";
 
 const messages: Record<Language, Record<TranslationKey, string>> = {
   fa: {
