@@ -64,8 +64,18 @@ for(const required of ['./v2-domain-core.js','./v2-evidence-core.js','./v2-relat
 }
 assert.ok(shell.includes("./resources/manifest.json"),"The versioned resource manifest must be part of the installed shell.");
 assert.ok(fs.existsSync("resources/manifest.json"),"The build-generated resource manifest must exist.");
-for(const asset of ["./kanji-data.json","./kanji-components.json","./kanji-visual-structure.json","./kanji-radicals.json","./kanji-radical-map.json"]){
-  assert.ok(!shell.includes(asset),"Managed content assets must not be duplicated in the shell cache: "+asset);
+for(const asset of ["./kanji-data.json","./kanji-components.json","./kanji-visual-structure.json","./kanji-radicals.json","./kanji-radical-map.json","./kanjivg-stroke-order-pack.json"]){
+  assert.ok(!shell.includes(asset),"Managed content assets and optional packs must not be duplicated in the shell cache: "+asset);
+}
+const optionalPackPresent=fs.existsSync("kanjivg-stroke-order-pack.json");
+const generatedManifest=JSON.parse(fs.readFileSync("resources/manifest.json","utf8"));
+const strokeOrderPack=generatedManifest.packs.find(pack=>pack.id==="stroke-order");
+if(optionalPackPresent){
+  assert.ok(strokeOrderPack,"Generated optional stroke-order file must appear in the resource manifest.");
+  assert.equal(strokeOrderPack.requiredForStartup,false,"Stroke order must never block first-use startup.");
+  assert.deepEqual(strokeOrderPack.resources.map(resource=>resource.url),["./kanjivg-stroke-order-pack.json"]);
+}else{
+  assert.equal(strokeOrderPack,undefined,"An unavailable optional pack must not be advertised.");
 }
 assert.match(sw,/async function stageResourcePacks\(/,"Service-worker install must stage versioned content packs.");
 assert.match(sw,/resourceResponseMatches\(/,"Every downloaded pack resource must be checked against its SHA-256 and byte size.");
@@ -76,6 +86,14 @@ assert.match(sw,/SW_RESOURCE_REQUIRED_FILE_MISSING/,"The initial offline resourc
 assert.match(sw,/async function activateStagedResourcePacks\(/,"Pack activation must be separate from download/staging.");
 assert.match(sw,/await control\.put\(RESOURCE_ACTIVE_KEY/,"A new pack set must activate through one active-manifest pointer write.");
 assert.match(sw,/async function resourcePackCacheFirst\(/,"Managed content requests must use their activated, versioned cache.");
+assert.match(sw,/OPTIONAL_MANAGED_RESOURCE_FILES/,"The service worker must distinguish optional resources from required startup resources.");
+assert.match(sw,/async function installOptionalResourcePack/,"The service worker must expose explicit user-initiated optional pack installation.");
+assert.match(sw,/async function removeOptionalResourcePack/,"The service worker must support removing an optional pack.");
+assert.match(sw,/readResourceBytesWithProgress/,"Optional pack downloads must expose byte progress.");
+assert.match(sw,/KANJI5_RESOURCE_PACK_CANCEL/,"Optional pack downloads must be cancellable.");
+assert.match(sw,/previousState.*packs/,"A matching installed optional pack must survive a service-worker app update.");
+assert.match(sw,/OPTIONAL_PACK_CONTROLLERS/,"Optional download cancellation must be scoped to an active request.");
+assert.match(sw,/pack.id!=='stroke-order'.*pack.requiredForStartup/,"Only the dedicated stroke-order pack may be optional and it must remain non-required.");
 assert.match(sw,/stageResourcePacks\(\)/,"The candidate service worker must stage the manifest's required packs during install.");
 assert.doesNotMatch(sw,/caches\.open\(DATA_CACHE\)\.then\(c=>c\.addAll/,"Do not mutate the prior active content cache while staging an update.");
 const offlineFallbackLine=sw.split("\n").find(line=>line.includes("offline-content-unavailable"));
