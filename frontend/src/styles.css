@@ -3665,3 +3665,106 @@ html[lang="fa"] .dialog.secondary-page-dialog.mnemonics-dialog .prepared-mnemoni
 
 /* Modal drawer state: avoid a visibly active bottom dock behind the exclusive More dialog. */
 .experience-nav[inert]{visibility:hidden;pointer-events:none;}
+
+
+/* Optional stroke-order resources: explicit, non-blocking offline installation. */
+.settings-offline-resources{
+  display:grid;
+  gap:11px;
+  min-width:0;
+}
+.settings-offline-resource-copy{
+  display:grid;
+  gap:5px;
+}
+.settings-offline-resource-copy h4{
+  margin:0;
+  color:var(--ink);
+  font-size:var(--text-sm);
+  font-weight:850;
+}
+.settings-offline-resource-copy p,
+.settings-offline-resource-status,
+.settings-offline-resource-warning,
+.settings-offline-resource-error{
+  margin:0;
+  color:var(--mute);
+  font-size:var(--text-xs);
+  line-height:1.65;
+}
+.settings-offline-resource-status.is-installed{
+  color:var(--matcha);
+  font-weight:800;
+}
+.settings-offline-resource-progress{
+  display:grid;
+  gap:6px;
+  padding:12px;
+  border:1px solid var(--line-soft);
+  border-radius:13px;
+  background:color-mix(in srgb,var(--washi) 48%,var(--paper));
+}
+.settings-offline-resource-progress-label{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  color:var(--ink);
+  font-size:var(--text-xs);
+}
+.settings-offline-resource-progress progress{
+  display:block;
+  width:100%;
+  height:9px;
+  overflow:hidden;
+  border:0;
+  border-radius:999px;
+  background:var(--line-soft);
+  accent-color:var(--shu);
+}
+.settings-offline-resource-progress progress::-webkit-progress-bar{
+  border-radius:999px;
+  background:var(--line-soft);
+}
+.settings-offline-resource-progress progress::-webkit-progress-value{
+  border-radius:999px;
+  background:var(--shu);
+}
+.settings-offline-resource-progress progress::-moz-progress-bar{
+  border-radius:999px;
+  background:var(--shu);
+}
+.settings-offline-resource-progress>span{
+  color:var(--mute);
+  direction:ltr;
+  text-align:start;
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+}
+.settings-offline-resource-warning{
+  padding:10px 12px;
+  border:1px solid color-mix(in srgb,var(--shu) 24%,var(--line));
+  border-radius:12px;
+  background:color-mix(in srgb,var(--shu) 5%,var(--paper));
+}
+.settings-offline-resource-error{
+  color:var(--shu);
+  font-weight:750;
+}
+.settings-offline-resource-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.settings-offline-resource-actions .button{
+  min-height:44px;
+}
+@media(max-width:520px){
+  .settings-offline-resource-actions{
+    display:grid;
+    grid-template-columns:1fr;
+  }
+  .settings-offline-resource-actions .button{
+    width:100%;
+  }
+}
