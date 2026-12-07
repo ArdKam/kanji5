@@ -346,6 +346,7 @@ async function downloadOptionalResourcePack(packId,downloadKey,port){
   let newCacheName='';
   try{
     const manifest=await fetchResourceManifestForOptionalPack();
+    if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
     const pack=manifest.packs.find(item=>item.id===packId);
     if(!pack)throw new Error('SW_OPTIONAL_PACK_NOT_AVAILABLE:'+packId);
     if(pack.requiredForStartup||pack.id!=='stroke-order-library'||pack.resources.length!==1||pack.resources[0].url!=='./stroke-order-pack.json'){
@@ -380,6 +381,7 @@ async function downloadOptionalResourcePack(packId,downloadKey,port){
     };
     const control=await caches.open(RESOURCE_CONTROL_CACHE);
     const previous=await readOptionalResourceState();
+    if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
     await control.put(RESOURCE_OPTIONAL_ACTIVE_KEY,new Response(JSON.stringify(active),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}}));
     VERIFIED_RESOURCE_KEYS.add(verifiedResourceKey(resource));
     if(previous?.cacheName&&previous.cacheName!==resource.cacheName){
