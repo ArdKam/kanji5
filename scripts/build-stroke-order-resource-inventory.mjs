@@ -162,7 +162,7 @@ export async function buildStrokeOrderInventory(catalog, inputOptions = {}) {
 
   const serializableAssets = rows.map(({ svg, ...row }) => row);
   const complete = rows.length > 0 && available.length === rows.length && missing.length === 0 && errors.length === 0;
-  return {
+  const result = {
     schemaVersion: 1,
     kind: "kanjivg-stroke-order-inventory",
     complete,
@@ -189,6 +189,17 @@ export async function buildStrokeOrderInventory(catalog, inputOptions = {}) {
       error: row.error || null,
     })),
   };
+  if (inputOptions.includePack === true) {
+    result.pack = {
+      schemaVersion: 1,
+      datasetId: "kanji5-kanjivg-stroke-order",
+      count: available.length,
+      source: KANJIVG_SOURCE,
+      catalog: inputOptions.catalog || null,
+      assets,
+    };
+  }
+  return result;
 }
 
 function parseArguments(argv, root) {
