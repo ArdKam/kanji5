@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,6 +50,8 @@ async function main() {
   console.log("Generated stroke-order-pack.json.");
   console.log("Verified SVGs: " + inventory.pack.count + "/2136.");
   console.log("Raw JSON bytes: " + byteLength + " (" + (byteLength / 1048576).toFixed(2) + " MiB).");
+  console.log("Gzip bytes: " + gzipSync(bytes).byteLength + ".");
+  console.log("Brotli bytes: " + brotliCompressSync(bytes).byteLength + ".");
   console.log("Pack SHA-256: " + packHash);
   console.log("Jōyō catalog SHA-256: " + catalogMetadata.sha256);
   console.log("Source: KanjiVG " + inventory.pack.source.commit + " · " + inventory.pack.source.license);
