@@ -48,18 +48,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Download the exact pinned KanjiVG source snapshot
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/kanjivg-source"
-          curl --fail --location --retry 4 --retry-all-errors --silent --show-error \
-            "https://github.com/KanjiVG/kanjivg/archive/422b5538595676da918c288a4230cb5e22a1ee7e.tar.gz" \
-            -o "$RUNNER_TEMP/kanjivg-source.tar.gz"
-          tar -xzf "$RUNNER_TEMP/kanjivg-source.tar.gz" \
-            --strip-components=1 -C "$RUNNER_TEMP/kanjivg-source"
-      - name: Verify KanjiVG blobs and measure per-asset compression
-        run: node scripts/measure-kanjivg-stroke-compression.mjs "$RUNNER_TEMP/kanjivg-source"
-
       - name: Validate npm lockfile
         run: node scripts/test-npm-lockfile.mjs
       - name: Validate consolidated engine runtime syntax

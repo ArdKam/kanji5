@@ -248,6 +248,42 @@ export type CustomStudyFocus = "available" | "due" | "new" | "weak" | "mistakes"
 export type CustomStudyFilter = { level?: "all" | "N5" | "N4" | "N3" | "N2" | "N1"; focus?: CustomStudyFocus; limit?: number; topicId?: string; topicCharacters?: string[]; /** @deprecated Use topicCharacters. */ characterScope?: string[] };
 
 export type VocabularyItem = { word: string; reading: string; meaning: string; source?: string; sourceVersion?: string | null; meaningLanguage?: LearnerMeaningLanguage; reviewStatus?: "verified" | "unreviewed" | "unknown"; provenance?: { source?: string; sourceVersion?: string | null; sourceId?: string | null } };
+export type VocabularyEvidenceItem = {
+  contentId: string;
+  written: string;
+  reading: string;
+  glosses: string[];
+  source?: string;
+  sourceVersion?: string | null;
+  sourceId?: string | null;
+  provenance?: { source?: string; sourceVersion?: string | null; sourceId?: string | null };
+};
+export type VocabularyEvidenceRecord = {
+  contentId: string;
+  state: "unseen" | "introduced" | "retrievable" | "stable";
+  evidence: {
+    exposureCount: number;
+    practiceCount: number;
+    correctCount: number;
+    wrongCount: number;
+    recentWrongCount: number;
+    independentPracticeCount: number;
+    recoveryCount: number;
+    currentStreak: number;
+    lastOutcome: string;
+    updatedAt: string;
+  };
+  accuracy: number | null;
+  errorRate: number;
+};
+export type VocabularyOutcomeInput = {
+  outcome: "correct" | "wrong";
+  selectedAnswer?: string;
+  independent?: boolean;
+  recovery?: boolean;
+  attemptType?: string;
+};
+
 export type VocabularyAvailability = "available" | "offline" | "unavailable";
 export type RadicalInfo = { character:string; available:boolean; radicalId:number|null; radical:{id:number;glyph:string;strokeCount:number;meanings:string[];sourceForms?:string[]}|null; coverage?:{available?:number;total?:number;fraction?:number}|null; source?:{name?:string;upstreamVersion?:string;license?:string;radicalDefinitionsRevision?:number}|null; };
 export type ComponentInfo = {
@@ -304,6 +340,10 @@ export type Boundary = {
   getStats?: () => Promise<NonNullable<Snapshot["stats"]>>;
   startupSnapshot: () => Promise<Snapshot>;
   getVocabulary: (character: string) => Promise<{ character: string; items: VocabularyItem[] }>;
+  getVocabularyLearning: (items: VocabularyEvidenceItem[]) => Promise<Record<string, VocabularyEvidenceRecord>>;
+  recordVocabularyExposure: (item: VocabularyEvidenceItem) => Promise<VocabularyEvidenceRecord>;
+  recordVocabularyOutcome: (item: VocabularyEvidenceItem, input: VocabularyOutcomeInput) => Promise<VocabularyEvidenceRecord>;
+  selectVocabularyItem: (items: VocabularyEvidenceItem[]) => Promise<VocabularyEvidenceItem | null>;
   getComponentInfo: (character: string) => Promise<ComponentInfo>;
   getVisualStructureInfo: (character: string) => Promise<VisualStructureInfo>;
   getRadicalInfo: (character: string) => Promise<RadicalInfo>;
@@ -475,6 +515,19 @@ export async function restoreBackup(backup: PortableBackup): Promise<BackupSumma
   const summary = (await waitForEngine()).restoreBackup?.(backup);
   if (!summary) throw new Error("KANJI5_BACKUP_RESTORE_UNAVAILABLE");
   return summary;
+}
+
+export async function getVocabularyLearning(items: VocabularyEvidenceItem[]): Promise<Record<string, VocabularyEvidenceRecord>> {
+  return (await waitForEngine()).getVocabularyLearning(items);
+}
+export async function recordVocabularyExposure(item: VocabularyEvidenceItem): Promise<VocabularyEvidenceRecord> {
+  return (await waitForEngine()).recordVocabularyExposure(item);
+}
+export async function recordVocabularyOutcome(item: VocabularyEvidenceItem, input: VocabularyOutcomeInput): Promise<VocabularyEvidenceRecord> {
+  return (await waitForEngine()).recordVocabularyOutcome(item, input);
+}
+export async function selectVocabularyItem(items: VocabularyEvidenceItem[]): Promise<VocabularyEvidenceItem | null> {
+  return (await waitForEngine()).selectVocabularyItem(items);
 }
 
 export async function getVocabulary(character: string): Promise<{ character: string; items: VocabularyItem[]; availability?: VocabularyAvailability }> {

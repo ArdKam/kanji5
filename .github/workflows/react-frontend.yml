@@ -111,6 +111,17 @@ jobs:
       - name: Run prepared mnemonic E2E
         working-directory: .
         run: npx playwright test --timeout=20000 --retries=0 e2e/react-prepared-mnemonic.spec.mjs
+      - name: Run Vocabulary Library E2E
+        working-directory: .
+        run: npx playwright test --timeout=20000 --retries=0 e2e/react-vocabulary-library.spec.mjs
+      - name: Upload Vocabulary Library rendered screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vocabulary-library-rendered-screens
+          path: test-results/vocabulary-library-*.png
+          if-no-files-found: warn
+          retention-days: 7
       - name: Run mnemonic support E2E
         working-directory: .
         run: npx playwright test --timeout=20000 --retries=0 e2e/react-mnemonic-support.spec.mjs

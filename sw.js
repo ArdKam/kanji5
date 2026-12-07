@@ -216,8 +216,9 @@ async function precacheReactManifest(cache){
   await cache.put(manifestUrl,response);
   const urls=new Set();
   const visited=new Set();
+  const isOptionalLazyReactEntry=key=>String(key).endsWith('VocabularyLibrary.tsx');
   const visit=key=>{
-    if(visited.has(key))return;
+    if(isOptionalLazyReactEntry(key)||visited.has(key))return;
     visited.add(key);
     const entry=manifest[key];
     if(!entry)throw new Error('SW_REACT_DEPENDENCY_MISSING_FROM_MANIFEST:'+key);
@@ -226,7 +227,7 @@ async function precacheReactManifest(cache){
     }
     for(const dependency of [...(entry.imports||[]),...(entry.dynamicImports||[])])visit(dependency);
   };
-  for(const key of Object.keys(manifest))visit(key);
+  for(const key of Object.keys(manifest))if(!isOptionalLazyReactEntry(key))visit(key);
   if(!urls.has('./react-dist/kanji5-react.js')){
     throw new Error('SW_REACT_ENTRY_ASSET_MISSING_FROM_MANIFEST');
   }

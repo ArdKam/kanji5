@@ -14,6 +14,7 @@ import { AccountButton, AccountDialog } from "./AccountDialog";
 import { OnboardingEntry } from "./OnboardingEntry";
 import { getTopicLabel } from "./topic-taxonomy";
 const TopicLearningDialog = lazy(() => import("./TopicLearningDialog").then(module => ({ default: module.TopicLearningDialog })));
+const VocabularyLibraryRoute = lazy(() => import("./VocabularyLibrary").then(module => ({ default: module.VocabularyLibrary })));
 const DictionaryPageRoute = lazy(async () => {
   const [{ default: dictionaryStyles }, pageModule] = await Promise.all([
     import("./dictionary-page.css?inline"),
@@ -295,7 +296,7 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
           examplesError={examplesError}
           onRetryExamples={()=>setExamplesRetryKey(value=>value+1)}
           onOpenDictionary={onOpenDictionary}
-          renderAudio={(value,label)=><Audio value={value} label={label} scopeKey={card.character+":"+(revealed?"back":"front")}/>} 
+          renderAudio={(value,label)=><Audio value={value} label={label} scopeKey={card.character+":"+(revealed?"back":"front")}/>}
         />
         <div className="learning-back-footer">
           <p className="rating-prompt">{learningCopy("rateRecall",getLanguage())}</p>
@@ -647,7 +648,7 @@ function LoadingLearning(){
 }
 function App(){
   const [onboardingComplete,setOnboardingComplete]=useState(()=>isOnboardingComplete());
-  const [snapshot,setSnapshot]=useState<Snapshot|null>(()=>getInitialSnapshot()),[snapshotHydrated,setSnapshotHydrated]=useState(()=>Boolean(getInitialSnapshot())),[busy,setBusy]=useState(false),[error,setError]=useState(""),[practiceRecoveryRequired,setPracticeRecoveryRequired]=useState(false),[experience,setExperience]=useState<"review"|"practice"|"dictionary">("review"),[practiceMode,setPracticeMode]=useState<"home"|"exercise">("home"),[statsOpen,setStatsOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[grammarOpen,setGrammarOpen]=useState(false),[readingLabOpen,setReadingLabOpen]=useState(false),[mnemonicsOpen,setMnemonicsOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false),[secondaryPage,setSecondaryPage]=useState<"stats"|"grammar"|"readingLab"|"mnemonics"|"settings"|"account"|null>(null),[headerMenuOpen,setHeaderMenuOpen]=useState(false),[dictionaryLookupCharacter,setDictionaryLookupCharacter]=useState<string|null>(null),[mnemonicCatalog,setMnemonicCatalog]=useState<KanjiCatalogItem[]>([]),[mnemonicPersonalMnemonics,setMnemonicPersonalMnemonics]=useState<Record<string,string>>({}),[mnemonicCatalogState,setMnemonicCatalogState]=useState<"idle"|"loading"|"ready"|"error">("idle"),[mnemonicCatalogError,setMnemonicCatalogError]=useState(""),[mnemonicCatalogRetry,setMnemonicCatalogRetry]=useState(0),[language,setLanguageState]=useState<Language>(()=>getLanguage()),[themePreference,setThemePreference]=useState<ThemePreference>(()=>getThemePreference());
+  const [snapshot,setSnapshot]=useState<Snapshot|null>(()=>getInitialSnapshot()),[snapshotHydrated,setSnapshotHydrated]=useState(()=>Boolean(getInitialSnapshot())),[busy,setBusy]=useState(false),[error,setError]=useState(""),[practiceRecoveryRequired,setPracticeRecoveryRequired]=useState(false),[experience,setExperience]=useState<"review"|"practice"|"dictionary">("review"),[practiceMode,setPracticeMode]=useState<"home"|"exercise">("home"),[statsOpen,setStatsOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[grammarOpen,setGrammarOpen]=useState(false),[readingLabOpen,setReadingLabOpen]=useState(false),[mnemonicsOpen,setMnemonicsOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false),[secondaryPage,setSecondaryPage]=useState<"stats"|"grammar"|"readingLab"|"mnemonics"|"settings"|"account"|"vocabulary"|null>(null),[headerMenuOpen,setHeaderMenuOpen]=useState(false),[dictionaryLookupCharacter,setDictionaryLookupCharacter]=useState<string|null>(null),[mnemonicCatalog,setMnemonicCatalog]=useState<KanjiCatalogItem[]>([]),[mnemonicPersonalMnemonics,setMnemonicPersonalMnemonics]=useState<Record<string,string>>({}),[mnemonicCatalogState,setMnemonicCatalogState]=useState<"idle"|"loading"|"ready"|"error">("idle"),[mnemonicCatalogError,setMnemonicCatalogError]=useState(""),[mnemonicCatalogRetry,setMnemonicCatalogRetry]=useState(0),[language,setLanguageState]=useState<Language>(()=>getLanguage()),[themePreference,setThemePreference]=useState<ThemePreference>(()=>getThemePreference());
   const [sessionFeedbackVisible,setSessionFeedbackVisible]=useState(false);
   const [todayHomeOpen,setTodayHomeOpen]=useState(()=>isOnboardingComplete());
   const [dismissedSessionId,setDismissedSessionId]=useState<string|null>(null);
@@ -765,6 +766,7 @@ function App(){
     <section className="header-tools-menu-section" aria-labelledby="header-tools-learning-title">
       <h2 id="header-tools-learning-title">{t("menuLearningTools",language)}</h2>
       <div className="header-tools-menu-list">
+        <button className="menu-nav-item" type="button" aria-label={language==="fa"?"واژگان":"Vocabulary"} disabled={busy} onClick={()=>{setSecondaryPage("vocabulary");setHeaderMenuOpen(false)}}><span className="menu-nav-icon"><UiIcon name="dictionary" size={19}/></span><span className="menu-nav-copy"><strong>{language==="fa"?"واژگان":"Vocabulary"}</strong></span><UiIcon className="menu-nav-chevron" name={language==="fa"?"previous":"next"} size={18}/></button>
         <button className="menu-nav-item" type="button" aria-label={t("grammarGuide",language)} disabled={busy} onClick={()=>{setGrammarOpen(true);setSecondaryPage("grammar");setHeaderMenuOpen(false)}}><span className="menu-nav-icon"><UiIcon name="grammar" size={19}/></span><span className="menu-nav-copy"><strong>{t("grammarGuide",language)}</strong></span><UiIcon className="menu-nav-chevron" name={language==="fa"?"previous":"next"} size={18}/></button>
         <button className="menu-nav-item" type="button" aria-label={t("readingLab",language)} disabled={busy} onClick={()=>{setReadingLabOpen(true);setSecondaryPage("readingLab");setHeaderMenuOpen(false)}}><span className="menu-nav-icon"><UiIcon name="reading" size={19}/></span><span className="menu-nav-copy"><strong>{t("readingLab",language)}</strong></span><UiIcon className="menu-nav-chevron" name={language==="fa"?"previous":"next"} size={18}/></button>
         <button className="menu-nav-item" type="button" aria-label={t("preparedMnemonics",language)} disabled={busy} onClick={()=>{setMnemonicsOpen(true);setSecondaryPage("mnemonics");setHeaderMenuOpen(false)}}><span className="menu-nav-icon"><UiIcon name="mnemonic" size={19}/></span><span className="menu-nav-copy"><strong>{t("preparedMnemonics",language)}</strong></span><UiIcon className="menu-nav-chevron" name={language==="fa"?"previous":"next"} size={18}/></button>
@@ -808,6 +810,7 @@ function App(){
           onClose={closeSecondaryPage}
           onSelectKanji={(item: KanjiCatalogItem)=>{setDictionaryLookupCharacter(item.character);setExperience("dictionary");closeSecondaryPage();}}
         /> : null}
+        {secondaryPage==="vocabulary" ? <Suspense fallback={<section className="surface loading" role="status" aria-live="polite">{language==="fa"?"در حال بارگذاری…":"Loading…"}</section>}><VocabularyLibraryRoute language={language} onClose={closeSecondaryPage} onOpenKanji={character=>{setDictionaryLookupCharacter(character);setExperience("dictionary");closeSecondaryPage();}}/></Suspense> : null}
         {secondaryPage==="grammar" ? <GrammarDialog open={grammarOpen} language={language} onClose={closeSecondaryPage}/> : null}
         {secondaryPage==="readingLab" ? <ReadingLabDialog
           open={readingLabOpen}
