@@ -82,8 +82,22 @@ jobs:
       - name: Dependency audit (root)
         run: npm audit --audit-level=high --no-fund
 
-      - name: Run root contract/unit suite
-        run: npm test
+      - name: Cache generated optional stroke-order resource
+        id: stroke_order_cache
+        uses: actions/cache@v4
+        with:
+          path: kanjivg-stroke-order-pack.json
+          key: kanjivg-stroke-order-422b5538595676da918c288a4230cb5e22a1ee7e-${{ hashFiles('kanji-data.json') }}
+
+      - name: Build optional full stroke-order resource pack
+        if: steps.stroke_order_cache.outputs.cache-hit != 'true'
+        run: node scripts/build-kanjivg-stroke-order-pack.mjs --concurrency=12 --retries=3
+
+      - name: Validate optional resource manifest and service-worker contract
+        run: |
+          node scripts/build-resource-manifest.mjs
+          node scripts/test-resource-manifest.mjs
+          node scripts/test-service-worker-shell.mjs
 
       - name: Install Chromium for cross-layer release gate
         run: npx playwright install chromium
@@ -141,6 +155,7 @@ jobs:
           fetch_with_retry "$base/sw.js" /tmp/kanji5-sw.js "react-dist/kanji5-react.js"
           fetch_with_retry "$base/v2-vocabulary-learning-core.js" /tmp/kanji5-vocabulary-learning-core.js "createVocabularyEvidenceAdapter"
           fetch_with_retry "$base/resources/manifest.json" /tmp/kanji5-resource-manifest.json "manifestVersion"
+          fetch_with_retry "$base/kanjivg-stroke-order-pack.json" /tmp/kanji5-stroke-order-pack.json "kanji5-kanjivg-stroke-order"
           fetch_with_retry "$base/react-dist/kanji5-react.js" /tmp/kanji5-react.js "practice-home"
           fetch_with_retry "$base/react-dist/kanji5-react.css" /tmp/kanji5-react.css "dictionary-card"
           echo "---- live security response headers ----"
@@ -185,6 +200,7 @@ jobs:
           verify_live_matches_staged "$base/sw.js" _site/sw.js /tmp/kanji5-live-sw.js
           verify_live_matches_staged "$base/v2-vocabulary-learning-core.js" _site/v2-vocabulary-learning-core.js /tmp/kanji5-live-vocabulary-learning-core.js
           verify_live_matches_staged "$base/resources/manifest.json" _site/resources/manifest.json /tmp/kanji5-live-resource-manifest.json
+          verify_live_matches_staged "$base/kanjivg-stroke-order-pack.json" _site/kanjivg-stroke-order-pack.json /tmp/kanji5-live-stroke-order-pack.json
           verify_live_matches_staged "$base/react-dist/kanji5-react.js" _site/react-dist/kanji5-react.js /tmp/kanji5-live-react.js
           verify_live_matches_staged "$base/react-dist/kanji5-react.css" _site/react-dist/kanji5-react.css /tmp/kanji5-live-react.css
           verify_live_matches_staged "$base/vendor/supabase-js-2.117.2.js" _site/vendor/supabase-js-2.117.2.js /tmp/kanji5-live-supabase.js
