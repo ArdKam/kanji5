@@ -87,7 +87,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: kanjivg-stroke-order-pack.json
-          key: kanjivg-stroke-order-422b5538595676da918c288a4230cb5e22a1ee7e-${{ hashFiles('kanji-data.json') }}
+          key: kanjivg-stroke-order-422b5538595676da918c288a4230cb5e22a1ee7e-${{ hashFiles('kanji-data.json', 'scripts/build-kanjivg-stroke-order-pack.mjs', 'scripts/build-stroke-order-resource-inventory.mjs') }}
 
       - name: Build optional full stroke-order resource pack
         if: steps.stroke_order_cache.outputs.cache-hit != 'true'
