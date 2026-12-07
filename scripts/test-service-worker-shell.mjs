@@ -93,7 +93,9 @@ assert.match(sw,/readResourceBytesWithProgress/,"Optional pack downloads must ex
 assert.match(sw,/KANJI5_RESOURCE_PACK_CANCEL/,"Optional pack downloads must be cancellable.");
 assert.match(sw,/previousState.*packs/,"A matching installed optional pack must survive a service-worker app update.");
 assert.match(sw,/OPTIONAL_PACK_CONTROLLERS/,"Optional download cancellation must be scoped to an active request.");
-assert.match(sw,/pack.id!=='stroke-order'.*pack.requiredForStartup/,"Only the dedicated stroke-order pack may be optional and it must remain non-required.");
+assert.match(sw,/pack.id!=='stroke-order'/,"Only the dedicated stroke-order pack may use the optional resource contract.");
+assert.match(sw,/pack.requiredForStartup/,"Optional packs must be explicitly classified as non-startup resources.");
+assert.match(sw,/OPTIONAL_MANAGED_RESOURCE_FILES.has\(fileName\)/,"Optional resource paths must be validated against a fixed allowlist.");
 assert.match(sw,/stageResourcePacks\(\)/,"The candidate service worker must stage the manifest's required packs during install.");
 assert.doesNotMatch(sw,/caches\.open\(DATA_CACHE\)\.then\(c=>c\.addAll/,"Do not mutate the prior active content cache while staging an update.");
 const offlineFallbackLine=sw.split("\n").find(line=>line.includes("offline-content-unavailable"));
