@@ -15,7 +15,10 @@ const RESOURCE_STAGE_CACHE_PREFIX='kanji5-resource-stage-';
 const RESOURCE_PACK_CACHE_PREFIX='kanji5-resource-pack-';
 const RESOURCE_ACTIVE_KEY=new URL('./__kanji5_resource_active_state__',self.location.href).href;
 const RESOURCE_STAGE_KEY=new URL('./__kanji5_resource_stage_state__',self.location.href).href;
-const MANAGED_RESOURCE_FILES=new Set(['kanji-data.json','kanji-components.json','kanji-visual-structure.json','kanji-radicals.json','kanji-radical-map.json']);
+const REQUIRED_MANAGED_RESOURCE_FILES=new Set(['kanji-data.json','kanji-components.json','kanji-visual-structure.json','kanji-radicals.json','kanji-radical-map.json']);
+const OPTIONAL_MANAGED_RESOURCE_FILES=new Set(['kanjivg-stroke-order-pack.json']);
+const MANAGED_RESOURCE_FILES=new Set([...REQUIRED_MANAGED_RESOURCE_FILES,...OPTIONAL_MANAGED_RESOURCE_FILES]);
+const OPTIONAL_PACK_CONTROLLERS=new Map();
 const VERIFIED_RESOURCE_KEYS=new Set();
 function verifiedResourceKey(resource){return resource.cacheName+'|'+resource.url+'|'+resource.sha256}
 
@@ -61,6 +64,11 @@ async function validateResourceManifest(manifest){
       }
       const url=absoluteResourceUrl(resource).href;
       if(urls.has(url))throw new Error('SW_RESOURCE_DUPLICATE_URL:'+resource.url);
+      const fileName=relative.slice(2);
+      if(OPTIONAL_MANAGED_RESOURCE_FILES.has(fileName)&&
+        (pack.id!=='stroke-order'||pack.requiredForStartup||pack.resources.length!==1)){
+        throw new Error('SW_RESOURCE_OPTIONAL_PACK_CONTRACT_INVALID:'+pack.id);
+      }
       urls.add(url);
       if(pack.requiredForStartup)requiredUrls.add(url);
     }
@@ -68,10 +76,14 @@ async function validateResourceManifest(manifest){
   if(!manifest.packs.some(pack=>pack.id==='core-kanji'&&pack.requiredForStartup)){
     throw new Error('SW_RESOURCE_CORE_KANJI_PACK_MISSING');
   }
-  for(const file of MANAGED_RESOURCE_FILES){
+  for(const file of REQUIRED_MANAGED_RESOURCE_FILES){
     const expected=new URL('./'+file,self.location.href).href;
     if(!urls.has(expected))throw new Error('SW_RESOURCE_REQUIRED_FILE_MISSING:'+file);
     if(!requiredUrls.has(expected))throw new Error('SW_RESOURCE_FILE_NOT_REQUIRED_FOR_OFFLINE:'+file);
+  }
+  for(const file of OPTIONAL_MANAGED_RESOURCE_FILES){
+    const expected=new URL('./'+file,self.location.href).href;
+    if(requiredUrls.has(expected))throw new Error('SW_RESOURCE_OPTIONAL_FILE_MARKED_REQUIRED:'+file);
   }
   for(const pack of manifest.packs){
     const versionInput=pack.resources.map(resource=>({
@@ -128,6 +140,28 @@ async function stageResourcePacks(){
       state.resources.push({url:resource.url,sizeBytes:resource.sizeBytes,sha256:resource.sha256,contentType:resource.contentType,cacheName});
     }
     state.packs.push({id:pack.id,version:pack.version,cacheName,resourceCount:pack.resources.length});
+  }
+  // Preserve previously installed optional packs across app/service-worker
+  // upgrades only when the new manifest still publishes the exact same pack version.
+  const previousState=await readActiveResourceState();
+  for(const previousPack of previousState?.packs||[]){
+    if(state.packs.some(pack=>pack.id===previousPack.id))continue;
+    const manifestPack=manifest.packs.find(pack=>
+      pack.id===previousPack.id&&!pack.requiredForStartup&&pack.version===previousPack.version
+    );
+    if(!manifestPack)continue;
+    const cacheName=resourcePackCacheName(manifestPack);
+    const cache=await caches.open(cacheName);
+    let valid=true;
+    const preserved=[];
+    for(const resource of manifestPack.resources){
+      const cached=await cache.match(absoluteResourceUrl(resource).href,{ignoreSearch:true});
+      if(!cached||!await resourceResponseMatches(cached,resource)){valid=false;break;}
+      preserved.push({url:resource.url,sizeBytes:resource.sizeBytes,sha256:resource.sha256,contentType:resource.contentType,cacheName});
+    }
+    if(!valid)continue;
+    state.resources.push(...preserved);
+    state.packs.push({id:manifestPack.id,version:manifestPack.version,cacheName,resourceCount:manifestPack.resources.length});
   }
   if(!state.packs.length||!state.resources.some(resource=>resource.url.endsWith('/kanji-data.json'))){
     throw new Error('SW_RESOURCE_REQUIRED_PACKS_INCOMPLETE');
@@ -194,6 +228,225 @@ async function resourcePackCacheFirst(request){
   }
 }
 
+function postResourcePackEvent(port,payload){
+  try{port?.postMessage({type:'KANJI5_RESOURCE_PACK_EVENT',...payload})}catch(_){}
+}
+async function getValidatedResourceManifest(signal){
+  const response=await fetch(RESOURCE_MANIFEST_URL,{cache:'no-store',signal});
+  if(!response.ok)throw new Error('SW_RESOURCE_MANIFEST_FETCH_FAILED:'+response.status);
+  return validateResourceManifest(await response.clone().json());
+}
+function findOptionalResourcePack(manifest,packId){
+  const pack=manifest.packs.find(item=>item.id===String(packId||''));
+  if(!pack||pack.requiredForStartup)return null;
+  if(pack.id!=='stroke-order'||pack.resources.length!==1||
+    pack.resources[0].url!=='./kanjivg-stroke-order-pack.json'){
+    throw new Error('SW_RESOURCE_OPTIONAL_PACK_UNSUPPORTED:'+String(packId));
+  }
+  return pack;
+}
+async function optionalResourcePackStatus(packId){
+  const manifest=await getValidatedResourceManifest();
+  const pack=findOptionalResourcePack(manifest,packId);
+  if(!pack)return{available:false,installed:false,packId:String(packId||'')};
+  const active=await readActiveResourceState();
+  const activePack=active?.packs?.find(item=>item.id===pack.id&&item.version===pack.version);
+  let installed=Boolean(activePack);
+  if(installed){
+    const cache=await caches.open(activePack.cacheName);
+    for(const resource of pack.resources){
+      const cached=await cache.match(absoluteResourceUrl(resource).href,{ignoreSearch:true});
+      if(!cached||!await resourceResponseMatches(cached,resource)){installed=false;break;}
+    }
+  }
+  return{
+    available:true,
+    installed,
+    packId:pack.id,
+    version:pack.version,
+    sizeBytes:pack.resources.reduce((sum,resource)=>sum+resource.sizeBytes,0),
+    resourceCount:pack.resources.length
+  };
+}
+async function readResourceBytesWithProgress(response,resource,port,signal){
+  if(!response.body?.getReader){
+    const bytes=await response.arrayBuffer();
+    postResourcePackEvent(port,{stage:'download',loadedBytes:bytes.byteLength,totalBytes:resource.sizeBytes,packId:'stroke-order'});
+    return new Response(bytes,{status:response.status,statusText:response.statusText,headers:response.headers});
+  }
+  const reader=response.body.getReader();
+  const chunks=[];
+  let loadedBytes=0;
+  while(true){
+    if(signal?.aborted){
+      try{await reader.cancel()}catch(_){}
+      throw new DOMException('The operation was aborted.','AbortError');
+    }
+    const result=await reader.read();
+    if(result.done)break;
+    if(result.value){
+      chunks.push(result.value);
+      loadedBytes+=result.value.byteLength;
+      postResourcePackEvent(port,{stage:'download',loadedBytes,totalBytes:resource.sizeBytes,packId:'stroke-order'});
+    }
+  }
+  const bytes=new Uint8Array(loadedBytes);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+  return new Response(bytes,{status:response.status,statusText:response.statusText,headers:response.headers});
+}
+async function installOptionalResourcePack(packId,requestId,port){
+  const id=String(requestId||'');
+  if(!id)throw new Error('SW_RESOURCE_PACK_REQUEST_ID_REQUIRED');
+  if(OPTIONAL_PACK_CONTROLLERS.has(id))throw new Error('SW_RESOURCE_PACK_REQUEST_DUPLICATE');
+  const controller=new AbortController();
+  OPTIONAL_PACK_CONTROLLERS.set(id,controller);
+  let cacheName='';
+  let previousState=null;
+  try{
+    postResourcePackEvent(port,{stage:'starting',packId:String(packId||'')});
+    const manifest=await getValidatedResourceManifest(controller.signal);
+    const pack=findOptionalResourcePack(manifest,packId);
+    if(!pack)throw new Error('SW_RESOURCE_OPTIONAL_PACK_NOT_AVAILABLE:'+String(packId));
+    previousState=await readActiveResourceState();
+    if(!previousState||!Array.isArray(previousState.resources)||!Array.isArray(previousState.packs)){
+      throw new Error('SW_RESOURCE_ACTIVE_STATE_MISSING');
+    }
+    const existing=previousState.packs.find(item=>item.id===pack.id&&item.version===pack.version);
+    if(existing){
+      const status=await optionalResourcePackStatus(pack.id);
+      if(status.installed){
+        postResourcePackEvent(port,{stage:'ready',status:'installed',...status});
+        return status;
+      }
+    }
+    cacheName=resourcePackCacheName(pack);
+    const cache=await caches.open(cacheName);
+    const newResources=[];
+    for(const resource of pack.resources){
+      if(controller.signal.aborted)throw new DOMException('The operation was aborted.','AbortError');
+      const url=absoluteResourceUrl(resource);
+      const cached=await cache.match(url.href,{ignoreSearch:true});
+      if(cached&&await resourceResponseMatches(cached,resource)){
+        newResources.push({url:resource.url,sizeBytes:resource.sizeBytes,sha256:resource.sha256,contentType:resource.contentType,cacheName});
+        postResourcePackEvent(port,{stage:'verify',loadedBytes:resource.sizeBytes,totalBytes:resource.sizeBytes,packId:pack.id});
+        continue;
+      }
+      if(cached)await cache.delete(url.href);
+      postResourcePackEvent(port,{stage:'download-started',loadedBytes:0,totalBytes:resource.sizeBytes,packId:pack.id});
+      const fresh=await fetch(url.href,{cache:'no-store',signal:controller.signal});
+      if(!fresh.ok)throw new Error('SW_RESOURCE_OPTIONAL_DOWNLOAD_FAILED:'+fresh.status);
+      const complete=await readResourceBytesWithProgress(fresh,resource,port,controller.signal);
+      postResourcePackEvent(port,{stage:'verifying',loadedBytes:resource.sizeBytes,totalBytes:resource.sizeBytes,packId:pack.id});
+      if(!await resourceResponseMatches(complete,resource)){
+        throw new Error('SW_RESOURCE_INTEGRITY_FAILURE:'+resource.url);
+      }
+      await cache.put(url.href,complete.clone());
+      VERIFIED_RESOURCE_KEYS.add(verifiedResourceKey({...resource,cacheName}));
+      newResources.push({url:resource.url,sizeBytes:resource.sizeBytes,sha256:resource.sha256,contentType:resource.contentType,cacheName});
+    }
+    if(controller.signal.aborted)throw new DOMException('The operation was aborted.','AbortError');
+    const nextState={
+      ...previousState,
+      schemaVersion:1,
+      manifestVersion:manifest.manifestVersion,
+      appVersion:manifest.appVersion,
+      dataset:manifest.dataset||previousState.dataset||null,
+      packs:[
+        ...previousState.packs.filter(item=>item.id!==pack.id),
+        {id:pack.id,version:pack.version,cacheName,resourceCount:pack.resources.length}
+      ],
+      resources:[
+        ...previousState.resources.filter(item=>!pack.resources.some(resource=>resource.url===item.url)),
+        ...newResources
+      ]
+    };
+    // A single active-pointer write is the commit point. Previous content remains
+    // authoritative until the complete replacement has passed integrity checks.
+    const control=await caches.open(RESOURCE_CONTROL_CACHE);
+    await control.put(RESOURCE_ACTIVE_KEY,new Response(JSON.stringify(nextState),{
+      headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}
+    }));
+    const keep=new Set(nextState.packs.map(item=>item.cacheName));
+    for(const previousPack of previousState.packs){
+      if(previousPack.cacheName&&!keep.has(previousPack.cacheName)){
+        await caches.delete(previousPack.cacheName);
+      }
+    }
+    const status=await optionalResourcePackStatus(pack.id);
+    postResourcePackEvent(port,{stage:'ready',status:'installed',...status});
+    return status;
+  }catch(error){
+    const cancelled=controller.signal.aborted||error?.name==='AbortError';
+    postResourcePackEvent(port,{
+      stage:cancelled?'cancelled':'error',
+      status:cancelled?'cancelled':'error',
+      packId:String(packId||''),
+      error:cancelled?null:String(error?.message||'SW_RESOURCE_PACK_INSTALL_FAILED')
+    });
+    throw error;
+  }finally{
+    OPTIONAL_PACK_CONTROLLERS.delete(id);
+  }
+}
+async function removeOptionalResourcePack(packId,port){
+  const manifest=await getValidatedResourceManifest();
+  const pack=findOptionalResourcePack(manifest,packId);
+  if(!pack)throw new Error('SW_RESOURCE_OPTIONAL_PACK_NOT_AVAILABLE:'+String(packId));
+  const active=await readActiveResourceState();
+  if(!active||!Array.isArray(active.packs)||!Array.isArray(active.resources)){
+    throw new Error('SW_RESOURCE_ACTIVE_STATE_MISSING');
+  }
+  const activePack=active.packs.find(item=>item.id===pack.id);
+  if(!activePack){
+    postResourcePackEvent(port,{stage:'removed',status:'not-installed',packId:pack.id});
+    return{removed:false,packId:pack.id};
+  }
+  const urls=new Set(pack.resources.map(resource=>resource.url));
+  const nextState={
+    ...active,
+    packs:active.packs.filter(item=>item.id!==pack.id),
+    resources:active.resources.filter(item=>!urls.has(item.url))
+  };
+  const control=await caches.open(RESOURCE_CONTROL_CACHE);
+  await control.put(RESOURCE_ACTIVE_KEY,new Response(JSON.stringify(nextState),{
+    headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}
+  }));
+  await caches.delete(activePack.cacheName);
+  for(const resource of pack.resources)VERIFIED_RESOURCE_KEYS.delete(verifiedResourceKey({...resource,cacheName:activePack.cacheName}));
+  postResourcePackEvent(port,{stage:'removed',status:'removed',packId:pack.id});
+  return{removed:true,packId:pack.id};
+}
+self.addEventListener('message',event=>{
+  const data=event.data||{};
+  if(data.type==='KANJI5_RESOURCE_PACK_CANCEL'){
+    const controller=OPTIONAL_PACK_CONTROLLERS.get(String(data.requestId||''));
+    controller?.abort();
+    return;
+  }
+  const port=event.ports?.[0];
+  if(!port)return;
+  if(data.type==='KANJI5_RESOURCE_PACK_STATUS'){
+    event.waitUntil((async()=>{
+      try{
+        const status=await optionalResourcePackStatus(data.packId);
+        postResourcePackEvent(port,{stage:'status',...status});
+      }catch(error){
+        postResourcePackEvent(port,{stage:'error',status:'error',packId:data.packId,error:String(error?.message||'SW_RESOURCE_PACK_STATUS_FAILED')});
+      }
+    })());
+    return;
+  }
+  if(data.type==='KANJI5_RESOURCE_PACK_INSTALL'){
+    event.waitUntil(installOptionalResourcePack(data.packId,data.requestId,port).catch(()=>{}));
+    return;
+  }
+  if(data.type==='KANJI5_RESOURCE_PACK_REMOVE'){
+    event.waitUntil(removeOptionalResourcePack(data.packId,port).catch(error=>{
+      postResourcePackEvent(port,{stage:'error',status:'error',packId:data.packId,error:String(error?.message||'SW_RESOURCE_PACK_REMOVE_FAILED')});
+    }));
+  }
+});
 async function precacheReactManifest(cache){
   const manifestUrl='./react-dist/manifest.json';
   const response=await fetch(manifestUrl,{cache:'no-store'});
