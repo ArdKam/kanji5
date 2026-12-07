@@ -1,0 +1,44 @@
+name: Stroke-order resource inventory
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/stroke-order-resource-inventory.yml"
+      - "scripts/audit-stroke-order-assets.mjs"
+      - "scripts/test-stroke-order-resource-audit.mjs"
+      - "frontend/src/app/stroke-order-core.ts"
+      - "kanji-data.json"
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout pinned project source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate inventory logic without network
+        run: node scripts/test-stroke-order-resource-audit.mjs
+
+      - name: Download and measure pinned KanjiVG assets
+        run: node scripts/audit-stroke-order-assets.mjs
+
+      - name: Upload source inventory report
+        if: always() && hashFiles('artifacts/stroke-order-resource-audit.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: stroke-order-resource-inventory
+          path: |
+            artifacts/stroke-order-resource-audit.json
+            artifacts/stroke-order-resource-audit-summary.md
+          if-no-files-found: error
+          retention-days: 30
