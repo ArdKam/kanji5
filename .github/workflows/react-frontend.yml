@@ -34,6 +34,9 @@ jobs:
       - name: Vendor pinned Supabase browser runtime
         working-directory: .
         run: node scripts/vendor-supabase.mjs
+      - name: Build and verify optional offline stroke-order pack
+        working-directory: .
+        run: node scripts/build-stroke-order-pack.mjs
       - name: Run R12 public-release security checks
         working-directory: .
         run: node scripts/test-r12-security.mjs
