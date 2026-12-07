@@ -24,10 +24,26 @@ async function activeResourceWorker(): Promise<ServiceWorker> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     throw new Error("SERVICE_WORKER_UNAVAILABLE");
   }
-  const registration = await navigator.serviceWorker.ready;
-  const worker = navigator.serviceWorker.controller || registration.active;
-  if (!worker) throw new Error("SERVICE_WORKER_NOT_ACTIVE");
-  return worker;
+  const container = navigator.serviceWorker;
+  if (container.controller) return container.controller;
+
+  let timeoutId: ReturnType<typeof globalThis.setTimeout> | null = null;
+  try {
+    const registration = await Promise.race([
+      container.ready,
+      new Promise<never>((_, reject) => {
+        timeoutId = globalThis.setTimeout(
+          () => reject(new Error("SERVICE_WORKER_READY_TIMEOUT")),
+          3500
+        );
+      }),
+    ]);
+    const worker = container.controller || registration.active;
+    if (!worker) throw new Error("SERVICE_WORKER_NOT_ACTIVE");
+    return worker;
+  } finally {
+    if (timeoutId !== null) globalThis.clearTimeout(timeoutId);
+  }
 }
 
 function makeChannel() {
