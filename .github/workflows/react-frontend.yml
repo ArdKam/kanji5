@@ -81,6 +81,18 @@ jobs:
       - name: Run root contract/unit suite
         working-directory: .
         run: npm test
+      - name: Measure pinned KanjiVG resources (inventory PR only)
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/kanjivg-resource-inventory-20261207b'
+        working-directory: .
+        run: node scripts/build-stroke-order-resource-inventory.mjs --concurrency=4 --retries=3
+      - name: Upload pinned KanjiVG inventory report
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feat/kanjivg-resource-inventory-20261207b'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanjivg-stroke-order-inventory
+          path: artifacts/stroke-order-resource-inventory.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Install Chromium for React E2E
         working-directory: .
         run: npx playwright install --with-deps chromium
