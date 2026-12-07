@@ -21,6 +21,8 @@ const required=new Set([
   "vendor/supabase-js-2.117.2.js",
   ...shell.filter(item=>item!=="./").map(item=>String(item).replace(/^\.\//,""))
 ]);
+// Stage this lazily imported ESM runtime without adding it to the initial service-worker precache.
+for(const asset of ["v2-vocabulary-learning-core.js"])required.add(asset);
 required.add("resources/manifest.json");
 const resourceManifest=JSON.parse(fs.readFileSync(path.join(root,"resources/manifest.json"),"utf8"));
 for(const pack of resourceManifest.packs||[]){

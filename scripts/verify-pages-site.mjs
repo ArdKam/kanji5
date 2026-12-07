@@ -13,6 +13,7 @@ const required=[
   "legacy-loader.js",
   "theme-bootstrap.js",
   "react-entry.js",
+  "v2-vocabulary-learning-core.js",
   "react-dist/kanji5-react.js",
   "react-dist/kanji5-react.css",
   "react-dist/manifest.json",
