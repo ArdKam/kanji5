@@ -2,7 +2,9 @@ name: Stroke-order resource inventory
 
 on:
   workflow_dispatch:
-  pull_request:
+  push:
+    branches:
+      - main
     paths:
       - ".github/workflows/stroke-order-resource-inventory.yml"
       - "scripts/audit-stroke-order-assets.mjs"
