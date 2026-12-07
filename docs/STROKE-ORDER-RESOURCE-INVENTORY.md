@@ -15,7 +15,7 @@ The script downloads the pinned GitHub source archive once and writes:
 - artifacts/stroke-order-resource-audit.json
 - artifacts/stroke-order-resource-audit-summary.md
 
-A dedicated GitHub Actions workflow runs this inventory when the audit script/source changes and can also be started manually. It publishes the JSON report as an artifact and its summary in the workflow run.
+A dedicated GitHub Actions workflow runs this inventory on main when the audit script/source changes are merged and can also be started manually. It publishes the JSON report as an artifact and its summary in the workflow run.
 
 ## Source and licence
 
