@@ -41,6 +41,8 @@ assert.match(worker, /data\.type==='KANJI5_RESOURCE_PACK_CANCEL'/);
 assert.match(worker, /async function readOptionalPackResponse\(/);
 assert.match(worker, /SW_OPTIONAL_PACK_INTEGRITY_FAILURE/);
 assert.match(worker, /SW_OPTIONAL_PACK_CONTENT_INVALID/);
+assert.match(worker, /expectedCatalogSha256/);
+assert.match(worker, /payload\.catalog\.sha256!==expectedCatalogSha256/);
 assert.match(worker, /SW_OPTIONAL_PACK_ASSET_INVALID/);
 assert.match(worker, /await control\.put\(RESOURCE_OPTIONAL_ACTIVE_KEY/);
 assert.match(worker, /if\(controller\.signal\.aborted\)throw new Error\('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED'\)/);
