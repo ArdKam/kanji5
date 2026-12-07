@@ -40,6 +40,20 @@ The exact KanjiVG Git tree at commit `422b5538595676da918c288a4230cb5e22a1ee7e` 
 
 This is a raw Git-object size baseline, not a compressed network-transfer result or an application-pack size. The inventory command still needs to download and validate the files and measure per-file and combined gzip/Brotli sizes before choosing the final packaging strategy.
 
+## Full downloaded and verified inventory (2026-12-07)
+
+GitHub Actions run [47810264787](https://github.com/ArdKam/kanji5/actions/runs/47810264787) downloaded and validated every asset from the pinned revision:
+
+- Requested: 2,136; verified: 2,136; missing: 0; errors: 0.
+- Total stroke paths: 22,366.
+- Raw SVGs: 8.26 MiB.
+- Sum of individually compressed files: 3.47 MiB gzip; 2.72 MiB Brotli. These totals include per-file compression overhead and are not the transfer size of one combined response.
+- Combined JSON pack: 8.87 MiB raw; 1.31 MiB gzip; 0.94 MiB Brotli.
+
+The small combined compressed size supports a **single optional pack** rather than sharding. It must remain outside the required-for-startup shell and must not be added to the 2,202 KB initial application asset budget. This is a measurement decision only; no learner-facing downloader or pack activation is shipped by the inventory tool.
+
+The machine-readable report is preserved as the kanjivg-stroke-order-inventory artifact in the workflow run above (14-day retention).
+
 ## Decision gate after measurement
 
 Use the report to choose between:
