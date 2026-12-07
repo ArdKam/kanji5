@@ -1,8 +1,152 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber, t, type Language } from "./i18n";
 import { getVocabulary, type KanjiCatalogItem, type VocabularyItem } from "./engine";
+import { createReadingLibraryStore, type ReadingLibraryEntry, type ReadingLibraryStore } from "./reading-library-store.js";
 import "./reading-lab-focus.css";
 import "./reading-lab-playback.css";
+
+const READING_LIBRARY_STYLES = String.raw`/* Saved readings stay within the Reading Lab workflow; no shared app-shell styles. */
+.reading-library-tabs{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--washi);
+  width:max-content;
+  max-width:100%;
+  margin:0 0 14px;
+}
+.reading-library-tab{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:40px;
+  padding:7px 14px;
+  border:0;
+  border-radius:999px;
+  background:transparent;
+  color:var(--mute);
+  font:inherit;
+  font-size:var(--text-sm);
+  font-weight:750;
+  cursor:pointer;
+}
+.reading-library-tab.active{
+  background:var(--paper);
+  color:var(--ink);
+  box-shadow:0 1px 3px rgba(20,18,16,.09);
+}
+.reading-library-count{
+  display:inline-flex;
+  min-width:22px;
+  height:22px;
+  align-items:center;
+  justify-content:center;
+  padding:0 6px;
+  border-radius:999px;
+  background:var(--line);
+  color:var(--ink);
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+}
+.reading-library-metadata{
+  display:grid;
+  grid-template-columns:minmax(150px,1.1fr) minmax(150px,1fr) auto;
+  align-items:end;
+  gap:10px;
+  margin:12px 0 8px;
+}
+.reading-library-field{display:grid;gap:5px;min-width:0;color:var(--mute);font-size:var(--text-xs);font-weight:750;}
+.reading-library-field input{
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:9px 12px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:var(--paper);
+  color:var(--ink);
+  font:inherit;
+  font-size:var(--text-sm);
+}
+.reading-library-save{min-height:44px;white-space:nowrap;}
+.reading-library-feedback,.reading-library-storage-note,.reading-library-audio-note{
+  margin:7px 2px;
+  color:var(--mute);
+  font-size:var(--text-xs);
+  line-height:1.6;
+}
+.reading-library-feedback.success{color:var(--matcha);}
+.reading-library-feedback.error{color:var(--shu);}
+.reading-library-panel{display:grid;gap:12px;min-width:0;}
+.reading-library-panel-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;}
+.reading-library-panel-heading p{margin:0;color:var(--mute);font-size:var(--text-xs);line-height:1.6;}
+.reading-library-list{display:grid;gap:8px;}
+.reading-library-item{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px 16px;
+  padding:14px 15px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--paper);
+  min-width:0;
+}
+.reading-library-item-copy{display:grid;gap:4px;min-width:0;}
+.reading-library-item-copy h3{margin:0;color:var(--ink);font-size:var(--text-base);font-weight:800;overflow-wrap:anywhere;}
+.reading-library-item-copy p{margin:0;color:var(--mute);font-size:var(--text-sm);overflow-wrap:anywhere;}
+.reading-library-item-copy small{color:var(--mute);font-size:var(--text-xs);line-height:1.5;}
+.reading-library-item-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.reading-library-item-actions .button,.reading-library-delete-confirm .button{min-height:40px;padding-inline:12px;}
+.reading-library-delete-confirm{
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding-top:10px;
+  border-top:1px solid var(--line);
+  color:var(--mute);
+  font-size:var(--text-sm);
+}
+.reading-library-empty{
+  display:grid;
+  justify-items:center;
+  gap:9px;
+  padding:36px 16px;
+  border:1px dashed var(--line);
+  border-radius:16px;
+  text-align:center;
+}
+.reading-library-empty-mark{
+  display:grid;
+  width:48px;
+  height:48px;
+  place-items:center;
+  border-radius:14px;
+  background:var(--washi);
+  color:var(--ink);
+  font-family:var(--jp-font);
+  font-size:25px;
+}
+.reading-library-empty h3{margin:3px 0 0;color:var(--ink);font-size:var(--text-base);}
+.reading-library-empty p{max-width:38ch;margin:0 0 8px;color:var(--mute);font-size:var(--text-sm);line-height:1.7;}
+@media(max-width:680px){
+  .reading-library-tabs{width:100%;display:grid;grid-template-columns:1fr 1fr;}
+  .reading-library-tab{padding-inline:8px;}
+  .reading-library-metadata{grid-template-columns:1fr;align-items:stretch;}
+  .reading-library-save{width:100%;}
+  .reading-library-item{grid-template-columns:minmax(0,1fr);align-items:stretch;}
+  .reading-library-item-actions{display:grid;grid-template-columns:1fr 1fr;}
+  .reading-library-delete-confirm{align-items:stretch;}
+  .reading-library-delete-confirm span{flex-basis:100%;}
+  .reading-library-delete-confirm .button{flex:1;}
+}
+`;
 
 const isKanji = (value: string) => /\p{Script=Han}/u.test(value);
 const READING_LAB_STORAGE_KEY = "kanji5-reading-lab-session-v1";
@@ -36,6 +180,9 @@ type SavedReadingSession = {
   sentenceAnnotations?: Record<string, string>;
   sentenceTranslations?: Record<string, string>;
   sentenceAttempts?: Record<string, boolean>;
+  readingTitle?: string;
+  readingSource?: string;
+  activeLibraryId?: string;
   updatedAt: number;
 };
 
@@ -124,6 +271,9 @@ function readSavedReadingSession(): SavedReadingSession | null {
       sentenceAttempts: parsed.sentenceAttempts && typeof parsed.sentenceAttempts === "object"
         ? Object.fromEntries(Object.entries(parsed.sentenceAttempts as Record<string, unknown>).slice(-200).filter(([, attempted]) => attempted === true).map(([key]) => [key, true]))
         : {},
+      readingTitle: typeof parsed.readingTitle === "string" ? parsed.readingTitle.slice(0, 120) : "",
+      readingSource: typeof parsed.readingSource === "string" ? parsed.readingSource.slice(0, 500) : "",
+      activeLibraryId: typeof parsed.activeLibraryId === "string" ? parsed.activeLibraryId.slice(0, 100) : "",
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
@@ -203,6 +353,29 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
   onSelectWord: (selection: ReadingWordSelection) => void;
 }) {
   const initialSession = useMemo(() => readSavedReadingSession(), []);
+  const readingLibrary = useMemo<ReadingLibraryStore | null>(() => {
+    if (typeof window === "undefined" || !window.__KANJI5_STORAGE__) return null;
+    try {
+      return createReadingLibraryStore(window.__KANJI5_STORAGE__);
+    } catch {
+      return null;
+    }
+  }, []);
+  const initialLibrary = useMemo(() => {
+    try {
+      return { entries: readingLibrary?.list() ?? [], error: false };
+    } catch {
+      return { entries: [] as ReadingLibraryEntry[], error: true };
+    }
+  }, [readingLibrary]);
+  const [libraryEntries, setLibraryEntries] = useState<ReadingLibraryEntry[]>(initialLibrary.entries);
+  const [libraryView, setLibraryView] = useState<"reader" | "library">("reader");
+  const [readingTitle, setReadingTitle] = useState(initialSession?.readingTitle ?? "");
+  const [readingSource, setReadingSource] = useState(initialSession?.readingSource ?? "");
+  const [activeLibraryId, setActiveLibraryId] = useState<string | null>(initialSession?.activeLibraryId || null);
+  const [libraryFeedback, setLibraryFeedback] = useState<"saved" | "title" | "limit" | "error" | null>(null);
+  const [libraryLoadError, setLibraryLoadError] = useState(initialLibrary.error);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [value, setValue] = useState(initialSession?.text ?? "");
   const [audioUrl, setAudioUrl] = useState("");
   const [audioName, setAudioName] = useState(initialSession?.audioName ?? "");
@@ -376,12 +549,15 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
         sentenceAnnotations: Object.fromEntries(Object.entries(sentenceAnnotations).slice(-200).map(([key, note]) => [key, String(note).slice(0, 600)])),
         sentenceTranslations: Object.fromEntries(Object.entries(sentenceTranslations).slice(-200).map(([key, translation]) => [key, String(translation).slice(0, 1200)])),
         sentenceAttempts: Object.fromEntries(Object.entries(sentenceAttempts).slice(-200).filter(([, attempted]) => attempted === true)),
+        readingTitle: readingTitle.slice(0, 120),
+        readingSource: readingSource.slice(0, 500),
+        activeLibraryId: activeLibraryId ?? "",
         updatedAt: Date.now(),
       } satisfies SavedReadingSession));
     } catch {
       // Reading Lab remains usable when storage is unavailable or full.
     }
-  }, [activeSentenceIndex, audioName, sentenceAnnotations, sentenceAttempts, sentenceTranslations, speechRate, speechVoiceName, subtitleCues, value]);
+  }, [activeLibraryId, activeSentenceIndex, audioName, readingSource, readingTitle, sentenceAnnotations, sentenceAttempts, sentenceTranslations, speechRate, speechVoiceName, subtitleCues, value]);
 
   useEffect(() => {
     sentenceAutoplayRef.current = sentenceAutoplay;
@@ -588,6 +764,109 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
     setTranslationBusyKey(null);
   };
 
+  const refreshReadingLibrary = () => {
+    if (!readingLibrary) return;
+    try {
+      setLibraryEntries(readingLibrary.list());
+      setLibraryLoadError(false);
+    } catch {
+      setLibraryLoadError(true);
+    }
+  };
+
+  const saveCurrentReading = () => {
+    if (!readingLibrary) {
+      setLibraryFeedback("error");
+      return;
+    }
+    if (!readingTitle.trim()) {
+      setLibraryFeedback("title");
+      return;
+    }
+    try {
+      const saved = readingLibrary.save({
+        id: activeLibraryId ?? undefined,
+        title: readingTitle,
+        source: readingSource,
+        text: value,
+        subtitleCues,
+        activeSentenceIndex,
+        speechRate,
+        speechVoiceName,
+        audioName,
+        sentenceAnnotations,
+        sentenceTranslations,
+        sentenceAttempts,
+      });
+      setActiveLibraryId(saved.id);
+      readingLibrary.markOpened(saved.id);
+      setLibraryEntries(readingLibrary.list());
+      setLibraryLoadError(false);
+      setLibraryFeedback("saved");
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      setLibraryFeedback(code === "READING_LIBRARY_LIMIT_REACHED" ? "limit" : "error");
+    }
+  };
+
+  const openSavedReading = (entry: ReadingLibraryEntry) => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    window.speechSynthesis?.cancel();
+    sentenceAutoplayRef.current = false;
+    setSentenceAutoplay(false);
+    setIsSpeaking(false);
+    setIsAudioPlaying(false);
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    setAudioUrl("");
+    skipSentenceResetRef.current = entry.text !== value;
+    setValue(entry.text);
+    setSubtitleCues(entry.subtitleCues as SubtitleCue[]);
+    const sentenceCount = entry.subtitleCues.length || splitReadingSentences(entry.text).length;
+    setActiveSentenceIndex(Math.min(entry.activeSentenceIndex, Math.max(0, sentenceCount - 1)));
+    setSpeechRate(entry.speechRate);
+    speechVoiceNameRef.current = entry.speechVoiceName;
+    setSpeechVoiceName(entry.speechVoiceName);
+    setAudioName(entry.audioName);
+    setSentenceAnnotations({ ...entry.sentenceAnnotations });
+    setSentenceTranslations({ ...entry.sentenceTranslations });
+    setSentenceAttempts({ ...entry.sentenceAttempts });
+    setAnnotationEditingKey(null);
+    setAnnotationDraft("");
+    setTranslationUnavailableKey(null);
+    setTranslationBusyKey(null);
+    setActiveLibraryId(entry.id);
+    setReadingTitle(entry.title);
+    setReadingSource(entry.source);
+    setLibraryFeedback(null);
+    setPendingDeleteId(null);
+    setShowRestoreNotice(false);
+    setLibraryView("reader");
+    try {
+      readingLibrary?.markOpened(entry.id);
+    } catch {
+      setLibraryLoadError(true);
+    }
+    refreshReadingLibrary();
+  };
+
+  const requestDeleteReading = (id: string) => {
+    if (pendingDeleteId !== id) {
+      setPendingDeleteId(id);
+      return;
+    }
+    try {
+      readingLibrary?.remove(id);
+      if (activeLibraryId === id) setActiveLibraryId(null);
+      setPendingDeleteId(null);
+      refreshReadingLibrary();
+    } catch {
+      setLibraryLoadError(true);
+    }
+  };
+
   const clearText = () => {
     setSentenceAutoplay(false);
     sentenceAutoplayRef.current = false;
@@ -601,6 +880,10 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
     setAnnotationEditingKey(null);
     setAnnotationDraft("");
     setTranslationUnavailableKey(null);
+    setReadingTitle("");
+    setReadingSource("");
+    setActiveLibraryId(null);
+    setLibraryFeedback(null);
     if (audioUrl) {
       URL.revokeObjectURL(audioUrl);
       setAudioUrl("");
@@ -662,6 +945,13 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
 
   return (
     <section className="reading-lab">
+      <style>{READING_LIBRARY_STYLES}</style>
+      <nav className="reading-library-tabs" role="tablist" aria-label={t("readingLibraryTab", language)}>
+        <button className={"reading-library-tab" + (libraryView === "reader" ? " active" : "")} role="tab" aria-selected={libraryView === "reader"} type="button" onClick={() => { setLibraryView("reader"); setPendingDeleteId(null); }}>{t("readingLabReaderTab", language)}</button>
+        <button className={"reading-library-tab" + (libraryView === "library" ? " active" : "")} role="tab" aria-selected={libraryView === "library"} type="button" onClick={() => { refreshReadingLibrary(); setLibraryView("library"); setPendingDeleteId(null); }}>{t("readingLibraryTab", language)} <span className="reading-library-count">{formatNumber(libraryEntries.length, language)}</span></button>
+      </nav>
+      {libraryView === "reader" ? (
+      <>
       <section className="reading-lab-section reading-lab-source" aria-labelledby="reading-lab-source-title">
         <div className="reading-lab-section-heading">
           <div>
@@ -685,6 +975,21 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
           />
           {value ? <button className="reading-lab-inline-clear" type="button" onClick={clearText}>{t("clearReadingText", language)}</button> : null}
         </div>
+        <div className="reading-library-metadata">
+          <label className="reading-library-field">
+            <span>{t("readingLibraryTitleLabel", language)}</span>
+            <input value={readingTitle} maxLength={120} onChange={event => { setReadingTitle(event.target.value); setLibraryFeedback(null); }} />
+          </label>
+          <label className="reading-library-field">
+            <span>{t("readingLibrarySourceLabel", language)}</span>
+            <input value={readingSource} maxLength={500} onChange={event => { setReadingSource(event.target.value); setLibraryFeedback(null); }} />
+          </label>
+          <button className="button primary reading-library-save" type="button" disabled={!value.trim() || !readingLibrary} onClick={saveCurrentReading}>
+            {activeLibraryId ? t("readingLibrarySaveChanges", language) : t("readingLibrarySave", language)}
+          </button>
+        </div>
+        {libraryFeedback ? <p className={"reading-library-feedback " + (libraryFeedback === "saved" ? "success" : "error")} role="status">{t(libraryFeedback === "saved" ? "readingLibrarySaved" : libraryFeedback === "title" ? "readingLibraryTitleRequired" : libraryFeedback === "limit" ? "readingLibraryLimit" : "readingLibrarySaveError", language)}</p> : null}
+        <p className="reading-library-storage-note">{t("readingLibraryStorageNote", language)}</p>
         <div className="reading-lab-source-actions">
           <label className="reading-lab-action reading-lab-action-primary">
             <span>{t("importSubtitle", language)}</span>
@@ -931,6 +1236,55 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
             <h3 id="reading-lab-empty-title">{t("readingLabEmptyTitle", language)}</h3>
             <p>{t("readingLabEmptyHint", language)}</p>
           </div>
+        </section>
+      )}
+      </>
+      ) : (
+        <section className="reading-library-panel" aria-label={t("readingLibraryTab", language)}>
+          <div className="reading-library-panel-heading">
+            <div>
+              <p className="eyebrow">{t("readingLibraryTab", language)}</p>
+              <p className="reading-library-storage-note">{t("readingLibraryStorageNote", language)}</p>
+            </div>
+          </div>
+          {!readingLibrary ? <p className="reading-library-feedback error" role="alert">{t("readingLibraryUnavailable", language)}</p> : null}
+          {libraryLoadError ? <p className="reading-library-feedback error" role="alert">{t("readingLibrarySaveError", language)}</p> : null}
+          {libraryEntries.length ? (
+            <div className="reading-library-list">
+              {libraryEntries.map(entry => {
+                const sentenceCount = entry.subtitleCues.length || splitReadingSentences(entry.text).length;
+                return (
+                  <article className="reading-library-item" data-reading-library-id={entry.id} key={entry.id}>
+                    <div className="reading-library-item-copy">
+                      <h3>{entry.title}</h3>
+                      <p>{entry.source || t("readingLibraryNoSource", language)}</p>
+                      <small>{formatNumber(Array.from(entry.text).length, language)} {t("readingLibraryCharacters", language)} · {formatNumber(sentenceCount, language)} {t("readingLibrarySentences", language)}</small>
+                      <small>{entry.lastOpenedAt ? t("readingLibraryResumeAt", language) + " " + formatNumber(Math.min(entry.activeSentenceIndex + 1, Math.max(1, sentenceCount)), language) : t("readingLibraryNotOpened", language)}</small>
+                    </div>
+                    <div className="reading-library-item-actions">
+                      <button className="button primary" type="button" onClick={() => openSavedReading(entry)}>{t("readingLibraryOpen", language)}</button>
+                      <button className="button secondary" type="button" onClick={() => requestDeleteReading(entry.id)}>{t("readingLibraryDelete", language)}</button>
+                    </div>
+                    {pendingDeleteId === entry.id ? (
+                      <div className="reading-library-delete-confirm" role="group" aria-label={t("readingLibraryConfirmDelete", language)}>
+                        <span>{t("readingLibraryConfirmDelete", language)}</span>
+                        <button className="button danger" type="button" onClick={() => requestDeleteReading(entry.id)}>{t("readingLibraryDelete", language)}</button>
+                        <button className="button secondary" type="button" onClick={() => setPendingDeleteId(null)}>{t("cancel", language)}</button>
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="reading-library-empty">
+              <span className="reading-library-empty-mark" aria-hidden="true">読</span>
+              <h3>{t("readingLibraryEmptyTitle", language)}</h3>
+              <p>{t("readingLibraryEmptyHint", language)}</p>
+              <button className="button primary" type="button" onClick={() => setLibraryView("reader")}>{t("readingLabReaderTab", language)}</button>
+            </div>
+          )}
+          <p className="reading-library-audio-note">{t("readingLibraryAudioNote", language)}</p>
         </section>
       )}
 

@@ -497,3 +497,72 @@ test("Reading Lab requires a comprehension attempt before showing a sourced tran
   await expect(restoredSentence.locator(".reading-lab-sentence-translation")).toContainText(englishTranslation);
   expect(translationRequests).toBe(1);
 });
+
+test("Saved readings retain source metadata, sentence progress, and notes when reopened", async ({ page }) => {
+  await clean(page, "en");
+  const dialog = await openMenuItem(page, "Japanese text reader");
+  const reader = dialog.locator(".reading-lab");
+  const japaneseText = "今日は学生です。明日は学校へ行きます。";
+  await reader.locator(".reading-lab-input").fill(japaneseText);
+  await expect(reader.locator(".reading-lab-reader-sentence")).toHaveCount(2);
+
+  const metadata = reader.locator(".reading-library-field");
+  await metadata.nth(0).locator("input").fill("My first saved reading");
+  await metadata.nth(1).locator("input").fill("Personal study notes");
+
+  const secondSentence = reader.locator(".reading-lab-reader-sentence").nth(1);
+  await secondSentence.getByRole("button", { name: "Add note", exact: true }).click();
+  await secondSentence.locator(".reading-lab-annotation-editor textarea").fill("Review the time expression 明日.");
+  await secondSentence.getByRole("button", { name: "Save note", exact: true }).click();
+
+  await reader.locator(".reading-lab-sentence-next").click();
+  await expect(reader.locator(".reading-lab-sentence-position strong")).toHaveText("2 / 2");
+  await reader.getByRole("button", { name: "Save to library", exact: true }).click();
+  await expect(reader.locator(".reading-library-feedback.success")).toContainText("saved");
+
+  const savedPayload = await page.evaluate(() => JSON.parse(localStorage.getItem("kanji5-reading-library-v1") || "{}"));
+  expect(savedPayload.version).toBe(1);
+  expect(savedPayload.entries).toHaveLength(1);
+  expect(savedPayload.entries[0].title).toBe("My first saved reading");
+  expect(savedPayload.entries[0].source).toBe("Personal study notes");
+  expect(savedPayload.entries[0].activeSentenceIndex).toBe(1);
+  expect(Object.values(savedPayload.entries[0].sentenceAnnotations)).toContain("Review the time expression 明日.");
+
+  await reader.locator(".reading-library-tab").nth(1).click();
+  const savedRow = dialog.locator(".reading-library-item");
+  await expect(savedRow).toContainText("My first saved reading");
+  await expect(savedRow).toContainText("Personal study notes");
+  await expect(savedRow).toContainText("Resume at sentence 2");
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  const reopened = await openMenuItem(page, "Japanese text reader");
+  const reopenedReader = reopened.locator(".reading-lab");
+  await reopenedReader.locator(".reading-library-tab").nth(1).click();
+  const restoredRow = reopened.locator(".reading-library-item");
+  await restoredRow.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(reopenedReader.locator(".reading-lab-input")).toHaveValue(japaneseText);
+  await expect(reopenedReader.locator(".reading-lab-sentence-position strong")).toHaveText("2 / 2");
+  await expect(reopenedReader.locator(".reading-lab-reader-sentence").nth(1).locator(".reading-lab-sentence-annotation")).toContainText("Review the time expression 明日.");
+
+  await reopenedReader.locator(".reading-library-tab").nth(1).click();
+  const restoredDeleteRow = reopened.locator(".reading-library-item");
+  await restoredDeleteRow.getByRole("button", { name: "Delete", exact: true }).click();
+  const confirmation = restoredDeleteRow.locator(".reading-library-delete-confirm");
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(reopened.locator(".reading-library-item")).toHaveCount(0);
+  const remaining = await page.evaluate(() => JSON.parse(localStorage.getItem("kanji5-reading-library-v1") || "{}").entries || []);
+  expect(remaining).toHaveLength(0);
+});
+
+test("Saved Reading Library copy is Persian-localized", async ({ page }) => {
+  await clean(page, "fa");
+  await page.getByRole("button", { name: "بیشتر", exact: true }).click();
+  const menu = page.locator("#header-tools-menu");
+  await menu.getByRole("button", { name: "خواندن متن ژاپنی", exact: true }).click();
+  const dialog = page.getByRole("dialog").last();
+  const reader = dialog.locator(".reading-lab");
+  await reader.locator(".reading-library-tab").nth(1).click();
+  await expect(reader.locator(".reading-library-empty")).toContainText("هنوز متنی ذخیره نکرده‌ای");
+  await expect(reader.locator(".reading-library-storage-note")).toContainText("فقط روی همین دستگاه");
+});
