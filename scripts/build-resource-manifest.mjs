@@ -23,6 +23,11 @@ const PACK_DEFINITIONS = Object.freeze([
     requiredForStartup: true,
     files: ["kanji-radicals.json", "kanji-radical-map.json"],
   },
+  {
+    id: "stroke-order-library",
+    requiredForStartup: false,
+    files: ["stroke-order-pack.json"],
+  },
 ]);
 
 function sha256(value) {
@@ -45,6 +50,7 @@ async function readJson(root, relativePath) {
 export async function buildResourceManifest(root = DEFAULT_ROOT) {
   const packageJson = await readJson(root, "package.json");
   const kanjiData = await readJson(root, "kanji-data.json");
+  const kanjiDataBytes = await fs.readFile(path.join(root, "kanji-data.json"));
   const kanjiCount = Array.isArray(kanjiData?.kanji) ? kanjiData.kanji.length : 0;
 
   if (kanjiCount !== 2136 || Number(kanjiData?.count) !== 2136) {
@@ -53,6 +59,17 @@ export async function buildResourceManifest(root = DEFAULT_ROOT) {
 
   const packs = [];
   for (const definition of PACK_DEFINITIONS) {
+    if (!definition.requiredForStartup) {
+      const optionalFilesAvailable = await Promise.all(definition.files.map(async relativePath => {
+        try {
+          await fs.access(path.join(root, relativePath));
+          return true;
+        } catch {
+          return false;
+        }
+      }));
+      if (!optionalFilesAvailable.every(Boolean)) continue;
+    }
     const resources = [];
     for (const relativePath of definition.files) {
       const absolutePath = path.join(root, relativePath);
@@ -86,6 +103,7 @@ export async function buildResourceManifest(root = DEFAULT_ROOT) {
       id: "kanji-joyo",
       count: kanjiCount,
       source: String(kanjiData?.source || "Pinned Jōyō dataset"),
+      sha256: sha256(kanjiDataBytes),
     },
     packs,
   };

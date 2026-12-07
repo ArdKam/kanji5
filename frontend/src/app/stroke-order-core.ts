@@ -1,3 +1,5 @@
+import { getStrokeOrderPackStatus } from "./resource-manager-client";
+
 export const STROKE_ORDER_VERSION = "1.0.0";
 export const KANJIVG_BASE_URL = "https://raw.githubusercontent.com/KanjiVG/kanjivg/422b5538595676da918c288a4230cb5e22a1ee7e/kanji";
 
@@ -35,4 +37,79 @@ export function parseStrokePaths(svgText: string): StrokePath[] {
     unique.push(row);
   }
   return unique;
+}
+
+
+type OfflineStrokeOrderPack = { count: number; assets: Record<string, string> };
+
+let packAvailability: Promise<boolean> | null = null;
+let offlinePack: Promise<OfflineStrokeOrderPack | null> | null = null;
+
+export function resetStrokeOrderPackAvailabilityCache(): void {
+  packAvailability = null;
+  offlinePack = null;
+}
+
+async function isOfflinePackInstalled(): Promise<boolean> {
+  if (!packAvailability) {
+    packAvailability = getStrokeOrderPackStatus()
+      .then(status => status.installed)
+      .catch(() => false);
+  }
+  return packAvailability;
+}
+
+async function readOfflineStrokeOrderPack(): Promise<OfflineStrokeOrderPack | null> {
+  if (!offlinePack) {
+    offlinePack = (async () => {
+      const response = await fetch("./stroke-order-pack.json", { cache: "force-cache" });
+      if (!response.ok) throw new Error("STROKE_ORDER_OPTIONAL_PACK_UNAVAILABLE");
+      const data = await response.json() as Partial<OfflineStrokeOrderPack> & {
+        schemaVersion?: number;
+        datasetId?: string;
+      };
+      if (
+        data.schemaVersion !== 1
+        || data.datasetId !== "kanji5-kanjivg-stroke-order"
+        || Number(data.count) !== 2136
+        || !data.assets
+        || typeof data.assets !== "object"
+        || Array.isArray(data.assets)
+        || Object.keys(data.assets).length !== 2136
+      ) {
+        throw new Error("STROKE_ORDER_OPTIONAL_PACK_INVALID");
+      }
+      return data as OfflineStrokeOrderPack;
+    })().catch(error => {
+      offlinePack = null;
+      throw error;
+    });
+  }
+  return offlinePack;
+}
+
+export async function loadStrokeOrderSvg(
+  character: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const normalized = normalizeStrokeOrderCharacter(character);
+  if (!normalized) throw new Error("STROKE_ORDER_CHARACTER_INVALID");
+
+  if (await isOfflinePackInstalled()) {
+    try {
+      const pack = await readOfflineStrokeOrderPack();
+      const svg = pack?.assets[normalized];
+      if (typeof svg === "string" && svg.includes("<svg") && svg.includes("<path")) {
+        return svg;
+      }
+    } catch {
+      // The individually cached KanjiVG asset remains the compatibility fallback.
+    }
+  }
+
+  const url = kanjiSvgUrl(normalized);
+  if (!url) throw new Error("STROKE_ORDER_CHARACTER_INVALID");
+  const response = await fetch(url, { cache: "force-cache", signal });
+  if (!response.ok) throw new Error("KANJIVG_REQUEST_FAILED");
+  return response.text();
 }

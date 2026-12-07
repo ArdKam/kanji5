@@ -20,9 +20,11 @@ assert.equal(Object.keys(map.kanji).length,2136);
 assert.equal(map.coverage.available,2136);
 assert.equal(map.coverage.total,2136);
 assert.equal(kanji.kanji.length,2136);
-assert.match(sw,/MANAGED_RESOURCE_FILES=new Set\(/,"Radical reference assets must be routed through the versioned Resource Manager.");
-assert.match(sw,/MANAGED_RESOURCE_FILES=new Set\(\[[^\]]*'kanji-radicals\.json'/,"The active Resource Manager must include the radical catalog.");
-assert.match(sw,/MANAGED_RESOURCE_FILES=new Set\(\[[^\]]*'kanji-radical-map\.json'/,"The active Resource Manager must include the kanji-to-radical map.");
+assert.match(sw,/REQUIRED_RESOURCE_FILES=new Set\(/,"Radical reference assets must remain part of the required Resource Manager pack.");
+assert.match(sw,/REQUIRED_RESOURCE_FILES=new Set\(\[[^\]]*'kanji-radicals\.json'/,"The required Resource Manager set must include the radical catalog.");
+assert.match(sw,/REQUIRED_RESOURCE_FILES=new Set\(\[[^\]]*'kanji-radical-map\.json'/,"The required Resource Manager set must include the kanji-to-radical map.");
+assert.match(sw,/MANAGED_RESOURCE_FILES=new Set\(\[\.\.\.REQUIRED_RESOURCE_FILES,\.\.\.OPTIONAL_RESOURCE_FILES\]\)/,
+  "Optional resources must be managed separately without weakening the required radical resources.");
 assert.match(sw,/async function resourcePackCacheFirst\(/,"Managed radical requests must resolve through the activated content-pack cache.");
 assert.match(boundary,/function getRadicalInfo\(character\)/);
 assert.match(boundary,/getRadicalInfo/);
