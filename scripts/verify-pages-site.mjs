@@ -50,6 +50,18 @@ for(const pack of resourceManifest.packs){
   }
 }
 assert.ok(resourcePackIds.has("core-kanji"),"PAGES_SITE_CORE_KANJI_PACK_MISSING");
+const strokeOrderPack=resourceManifest.packs.find(pack=>pack.id==="stroke-order-library");
+assert.ok(strokeOrderPack,"PAGES_SITE_OPTIONAL_STROKE_ORDER_PACK_MISSING");
+assert.equal(strokeOrderPack.requiredForStartup,false,"PAGES_SITE_STROKE_ORDER_PACK_MUST_REMAIN_OPTIONAL");
+assert.equal(strokeOrderPack.resources?.length,1,"PAGES_SITE_STROKE_ORDER_PACK_RESOURCE_COUNT_INVALID");
+assert.equal(strokeOrderPack.resources[0]?.url,"./stroke-order-pack.json","PAGES_SITE_STROKE_ORDER_PACK_URL_INVALID");
+const strokeOrderPackData=JSON.parse(fs.readFileSync(path.join(site,"stroke-order-pack.json"),"utf8"));
+assert.equal(strokeOrderPackData.schemaVersion,1,"PAGES_SITE_STROKE_ORDER_PACK_SCHEMA_INVALID");
+assert.equal(strokeOrderPackData.datasetId,"kanji5-kanjivg-stroke-order","PAGES_SITE_STROKE_ORDER_PACK_DATASET_INVALID");
+assert.equal(strokeOrderPackData.count,2136,"PAGES_SITE_STROKE_ORDER_PACK_COUNT_INVALID");
+assert.equal(Object.keys(strokeOrderPackData.assets||{}).length,2136,"PAGES_SITE_STROKE_ORDER_PACK_COVERAGE_INVALID");
+assert.equal(strokeOrderPackData.source?.commit,"422b5538595676da918c288a4230cb5e22a1ee7e","PAGES_SITE_STROKE_ORDER_SOURCE_REVISION_INVALID");
+assert.equal(strokeOrderPackData.source?.license,"CC BY-SA 3.0","PAGES_SITE_STROKE_ORDER_LICENSE_INVALID");
 
 const visualStructure=JSON.parse(fs.readFileSync(path.join(site,"kanji-visual-structure.json"),"utf8"));
 assert.equal(visualStructure.schema,"kanji-visual-structure/v1","PAGES_SITE_VISUAL_STRUCTURE_SCHEMA_INVALID");
