@@ -378,11 +378,12 @@ async function installOptionalResourcePack(packId,requestId,port){
     return status;
   }catch(error){
     const cancelled=controller.signal.aborted||error?.name==='AbortError';
+    const quotaExceeded=error?.name==='QuotaExceededError'||/quota|storage.{0,12}full/i.test(String(error?.message||''));
     postResourcePackEvent(port,{
       stage:cancelled?'cancelled':'error',
       status:cancelled?'cancelled':'error',
       packId:String(packId||''),
-      error:cancelled?null:String(error?.message||'SW_RESOURCE_PACK_INSTALL_FAILED')
+      error:cancelled?null:quotaExceeded?'STROKE_ORDER_INSUFFICIENT_STORAGE':String(error?.message||'SW_RESOURCE_PACK_INSTALL_FAILED')
     });
     throw error;
   }finally{
