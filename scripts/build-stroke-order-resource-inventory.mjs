@@ -61,29 +61,39 @@ export function inspectKanjiVgSvg(svgText, character) {
 
 async function fetchKanjiVgSvg(character, fetchImpl, options) {
   const url = kanjiVgAssetUrl(character);
+  const retryableStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
   let lastError = null;
+
   for (let attempt = 0; attempt <= options.maxRetries; attempt += 1) {
+    let response;
     try {
-      const response = await fetchImpl(url, {
+      response = await fetchImpl(url, {
         cache: "no-store",
         signal: AbortSignal.timeout(options.timeoutMs),
       });
-      if (response.status === 404) {
-        return { character, url, status: "missing", error: "HTTP_404" };
-      }
-      if (!response.ok) {
-        const error = new Error("HTTP_" + response.status);
-        if (![408, 425, 429, 500, 502, 503, 504].includes(response.status)) throw error;
-        lastError = error;
-        if (attempt < options.maxRetries) {
-          const retryAfter = Number(response.headers?.get?.("retry-after"));
-          await sleep(Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(30000, retryAfter * 1000)
-            : Math.min(8000, 250 * (2 ** attempt)));
-          continue;
-        }
-        throw error;
-      }
+    } catch (error) {
+      lastError = error;
+      if (attempt >= options.maxRetries) break;
+      await sleep(Math.min(8000, 250 * (2 ** attempt)));
+      continue;
+    }
+
+    if (response.status === 404) {
+      return { character, url, status: "missing", error: "HTTP_404" };
+    }
+
+    if (!response.ok) {
+      lastError = new Error("HTTP_" + response.status);
+      if (!retryableStatuses.has(response.status) || attempt >= options.maxRetries) break;
+      const retryAfterValue = response.headers?.get?.("retry-after");
+      const retryAfterSeconds = Number(retryAfterValue);
+      await sleep(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+        ? Math.min(30000, retryAfterSeconds * 1000)
+        : Math.min(8000, 250 * (2 ** attempt)));
+      continue;
+    }
+
+    try {
       const svg = await response.text();
       const metrics = inspectKanjiVgSvg(svg, character);
       return {
@@ -94,11 +104,15 @@ async function fetchKanjiVgSvg(character, fetchImpl, options) {
         svg,
       };
     } catch (error) {
-      lastError = error;
-      if (attempt >= options.maxRetries) break;
-      await sleep(Math.min(8000, 250 * (2 ** attempt)));
+      return {
+        character,
+        url,
+        status: "error",
+        error: String(error?.message || "SVG_VALIDATION_FAILED"),
+      };
     }
   }
+
   return {
     character,
     url,
