@@ -1101,7 +1101,7 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
           <div className="reading-library-panel-heading">
             <div>
               <p className="eyebrow">{t("readingLibraryTab", language)}</p>
-              <p>{t("readingLibraryStorageNote", language)}</p>
+              <p className="reading-library-storage-note">{t("readingLibraryStorageNote", language)}</p>
             </div>
           </div>
           {!readingLibrary ? <p className="reading-library-feedback error" role="alert">{t("readingLibraryUnavailable", language)}</p> : null}
