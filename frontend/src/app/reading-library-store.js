@@ -11,7 +11,7 @@ const MAX_SUPPORT_ITEMS = 200;
 const SPEECH_RATES = new Set([0.7, 0.85, 1, 1.15]);
 
 const safeObject = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
-const cleanText = (value, limit) => String(value ?? "").normalize("NFKC").replace(/[\\t\\r\\n]+/g, " ").trim().slice(0, limit);
+const cleanText = (value, limit) => String(value ?? "").normalize("NFKC").replace(/[\t\r\n]+/g, " ").trim().slice(0, limit);
 const finiteTime = (value, fallback) => Number.isFinite(Number(value)) && Number(value) > 0 ? Math.floor(Number(value)) : fallback;
 
 function normalizeStringMap(raw, valueLimit, onlyTrue = false) {
