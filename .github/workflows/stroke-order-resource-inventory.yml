@@ -1,0 +1,67 @@
+name: Stroke-order resource inventory
+
+on:
+  push:
+    branches:
+      - feat/stroke-order-resource-inventory
+    paths:
+      - "kanji-data.json"
+      - "scripts/build-stroke-order-resource-inventory.mjs"
+      - "scripts/test-stroke-order-resource-inventory.mjs"
+      - ".github/workflows/stroke-order-resource-inventory.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate inventory contracts
+        run: node scripts/test-stroke-order-resource-inventory.mjs
+      - name: Download and verify all pinned KanjiVG resources
+        run: node scripts/build-stroke-order-resource-inventory.mjs --concurrency=12 --retries=3
+      - name: Summarize measured coverage and size
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs/promises";
+          const file = "artifacts/stroke-order-resource-inventory.json";
+          try {
+            const report = JSON.parse(await fs.readFile(file, "utf8"));
+            const mib = value => (Number(value || 0) / 1048576).toFixed(2) + " MiB";
+            const lines = [
+              "## KanjiVG stroke-order inventory",
+              "",
+              "- Complete: **" + (report.complete ? "yes" : "no") + "**",
+              "- Verified SVGs: **" + report.summary.available + "/" + report.catalogCount + "**",
+              "- Missing: **" + report.summary.missing + "**; errors: **" + report.summary.errors + "**",
+              "- Raw SVG bytes: **" + mib(report.summary.totalRawBytes) + "**",
+              "- Per-file gzip total: **" + mib(report.summary.totalPerFileGzipBytes) + "**",
+              "- Per-file Brotli total: **" + mib(report.summary.totalPerFileBrotliBytes) + "**",
+              "- Combined JSON pack: **" + mib(report.summary.combinedJsonPackBytes) + "** raw",
+              "- Combined JSON pack gzip: **" + mib(report.summary.combinedJsonPackGzipBytes) + "**",
+              "- Combined JSON pack Brotli: **" + mib(report.summary.combinedJsonPackBrotliBytes) + "**",
+              "- Total strokes: **" + report.summary.totalStrokes + "**",
+              "- Source commit: " + report.source.commit,
+              "- Joyo catalog SHA-256: " + (report.catalog?.sha256 || "not recorded")
+            ];
+            await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            if (!report.complete) process.exitCode = 1;
+          } catch (error) {
+            await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, "\nInventory report unavailable: " + String(error) + "\n");
+          }
+          NODE
+      - name: Upload inventory report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanjivg-stroke-order-inventory
+          path: artifacts/stroke-order-resource-inventory.json
+          if-no-files-found: warn
+          retention-days: 14
