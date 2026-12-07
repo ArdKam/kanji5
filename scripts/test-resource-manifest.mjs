@@ -12,6 +12,8 @@ assert.equal(onDisk.schemaVersion, 1, "Resource manifest schema must be versione
 assert.equal(onDisk.manifestVersion, manifest.manifestVersion, "Generated manifest must be deterministic");
 assert.equal(onDisk.dataset.id, "kanji-joyo");
 assert.equal(onDisk.dataset.count, 2136);
+const kanjiDataBytes = await fs.readFile(path.join(root, "kanji-data.json"));
+assert.equal(onDisk.dataset.sha256, createHash("sha256").update(kanjiDataBytes).digest("hex"));
 const optionalPackPresent = await fs.access(path.join(root, "stroke-order-pack.json")).then(() => true).catch(() => false);
 assert.equal(onDisk.packs.length, optionalPackPresent ? 4 : 3);
 
