@@ -922,6 +922,9 @@ test('Learning Card and Dictionary audio use a Japanese voice and stop stale pla
 
 test("Dictionary keeps on-demand stroke order available when the optional offline pack is not published",async({page})=>{
   await clean(page);
+  await page.evaluate(()=>localStorage.setItem("kanji5-ui-language","en"));
+  await page.reload();
+  await expect(page.locator("#root .app-shell")).toBeVisible({timeout:15000});
   await enterLearning(page);
   const card=page.locator("#root .learning-card");
   await card.locator(".learning-card-front .button.primary.wide").click();
