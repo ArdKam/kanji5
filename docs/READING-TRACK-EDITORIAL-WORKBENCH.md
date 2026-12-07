@@ -4,7 +4,7 @@
 
 This tool prepares review material for the existing progressive-reading engine. It does not activate reading tracks, grade answers, write learner evidence, or alter FSRS.
 
-The input vocabulary is the generated JMdict starter pack. The frequency file is the Shiberu Japanese Word Frequency List 2026 (80,000 lemmas, TSV columns: rank, lemma, per_million). The tool records the source version, CC BY 4.0 credit and the SHA-256 of the exact downloaded TSV used for a review run.
+The input vocabulary is the generated JMdict starter pack. The frequency file is the Shiberu Japanese Word Frequency List 2026 (80,000 lemmas, TSV columns: rank, lemma, per_million). The build uses Shiberu's published stable `ja-frequency-latest.tsv` URL; each export pins the exact bytes with SHA-256 because that URL intentionally follows the newest published revision. The tool records the source version, CC BY 4.0 credit and the SHA-256 of the exact downloaded TSV used for a review run.
 
 ## Run
 
@@ -16,7 +16,7 @@ The input vocabulary is the generated JMdict starter pack. The frequency file is
 
    npm run reading:editorial-workbench
 
-The script caches the exact frequency file at artifacts/source-data/ja-frequency-2026.tsv and writes artifacts/reading-track-review-workbench.json. Both paths are local build artifacts and are not shipped to learners. They can be overridden with --vocabulary=PATH, --frequency=PATH and --output=PATH.
+The script caches the exact frequency file at artifacts/source-data/ja-frequency-latest.tsv and writes artifacts/reading-track-review-workbench.json. Both paths are local build artifacts and are not shipped to learners. They can be overridden with --vocabulary=PATH, --frequency=PATH and --output=PATH.
 
 ## Review requirements
 
