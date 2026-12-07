@@ -47,6 +47,18 @@ assert.match(csp, /form-action 'self'/);
 assert.match(csp, /script-src-attr 'none'/);
 assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(index), "R12_INLINE_SCRIPT_REMAINS");
 assert.doesNotMatch(index, /https?:\/\/[^"'\s>]+\.js/i, "R12_REMOTE_SCRIPT_TAG");
+const frameGuard = read(path.join(root, "frame-guard.js"));
+assert.ok(index.includes('<script src="./frame-guard.js"></script>'), "R12_FRAME_GUARD_SCRIPT_MISSING");
+assert.ok(frameGuard.includes("window.self !== window.top"), "R12_FRAME_GUARD_TOP_LEVEL_CHECK_MISSING");
+assert.ok(frameGuard.includes("kanji5-is-framed"));
+assert.ok(frameGuard.includes("kanji5-frame-guard"));
+assert.ok(frameGuard.includes("textContent"), "Frame warning must be rendered as text, not HTML.");
+assert.doesNotMatch(frameGuard, unsafeSink, "Frame guard must not add an HTML injection sink.");
+const startupCss = read(path.join(root, "startup-shell.css"));
+assert.ok(startupCss.includes("html.kanji5-is-framed body > *:not(#kanji5-frame-guard)"));
+assert.ok(startupCss.includes("#kanji5-frame-guard {"));
+const serviceWorker = read(path.join(root, "sw.js"));
+assert.ok(serviceWorker.includes('"./frame-guard.js"'), "Frame guard must remain available in the offline shell.");
 
 const supabaseSync = read(path.join(root, "supabase-sync.js"));
 assert.match(supabaseSync, /SUPABASE_BROWSER_RUNTIME\s*=\s*'\.\/vendor\/supabase-js-2\.117\.2\.js'/);
