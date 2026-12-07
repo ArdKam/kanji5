@@ -4,6 +4,7 @@
   "version": "2.0.0-migration.1",
   "type": "module",
   "scripts": {
+    "prebuild": "node ../scripts/build-vocabulary-starter-pack.mjs",
     "build": "vite build",
     "typecheck": "tsc --noEmit"
   },

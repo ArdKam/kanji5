@@ -31,18 +31,24 @@ assert.ok(reactEntry,'Built React manifest must describe kanji5-react.js.');
 assert.ok(fs.existsSync('react-dist/kanji5-react.css'),'Stable React stylesheet must exist in the built artifact.');
 const manifestAssets=new Set();
 const manifestVisited=new Set();
+const isOptionalLazyEntry=key=>String(key).endsWith('VocabularyLibrary.tsx');
+const optionalVocabularyEntry=Object.entries(reactManifest).find(([key])=>isOptionalLazyEntry(key));
+assert.ok(optionalVocabularyEntry,'Built React manifest must contain the independently loaded Vocabulary Library chunk.');
 function visitManifest(key){
-  if(manifestVisited.has(key))return;
+  if(isOptionalLazyEntry(key)||manifestVisited.has(key))return;
   manifestVisited.add(key);
   const entry=reactManifest[key];
   assert.ok(entry,'Built React manifest references a missing dependency entry: '+key);
-  for(const value of [entry.file,...(entry.css||[]),...(entry.assets||[])]){
+  for(const value of [entry.file,...(entry.css||[]),...(entry.assets||[])]) {
     if(typeof value!=='string'||!value)continue;
-    manifestAssets.add(value.replace(/^\.\//,''));
+    manifestAssets.add(value.startsWith('./')?value.slice(2):value);
   }
   for(const dependency of [...(entry.imports||[]),...(entry.dynamicImports||[])])visitManifest(dependency);
 }
-for(const key of Object.keys(reactManifest))visitManifest(key);
+for(const key of Object.keys(reactManifest))if(!isOptionalLazyEntry(key))visitManifest(key);
+const optionalVocabularyFile=optionalVocabularyEntry[1]?.file;
+assert.ok(typeof optionalVocabularyFile==='string'&&!manifestAssets.has(optionalVocabularyFile),
+  'Vocabulary Library code must not be added to the initial service-worker precache graph.');
 assert.ok(manifestAssets.has('kanji5-react.js'),'Built React asset graph must include its entry JS.');
 for(const asset of manifestAssets){
   assert.ok(fs.existsSync('react-dist/'+asset),'Every React-manifest asset must exist in the built artifact: '+asset);

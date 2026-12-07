@@ -295,6 +295,55 @@ async function getVocabulary(character){
     return {contractVersion:'1.9.0-v2-boundary-contract',kind:'kanji-vocabulary',character:normalized,items:[],availability:'unavailable'};
   }
 }
+let vocabularyEvidencePromise=null;
+async function vocabularyEvidenceAdapter(){
+  if(!vocabularyEvidencePromise){
+    vocabularyEvidencePromise=Promise.all([
+      import('./v1.9-content-evidence.js'),
+      import('./v2-vocabulary-learning-core.js')
+    ]).then(([evidence,learning])=>{
+      if(typeof state.readComponents!=='function'||typeof state.writeComponents!=='function')throw new Error('VOCABULARY_EVIDENCE_STORAGE_UNAVAILABLE');
+      const store=evidence.createContentEvidenceStore({
+        readComponents:()=>state.readComponents(),
+        writeComponents:value=>state.writeComponents(value)
+      });
+      return learning.createVocabularyEvidenceAdapter(store);
+    }).catch(error=>{
+      vocabularyEvidencePromise=null;
+      reportDynamicImportFailure('./v2-vocabulary-learning-core.js','vocabulary-evidence-load-failure',error);
+      throw error;
+    });
+  }
+  return vocabularyEvidencePromise;
+}
+async function getVocabularyLearning(items){
+  const list=Array.isArray(items)?items:[];
+  const adapter=await vocabularyEvidenceAdapter();
+  const records={};
+  for(const item of list){
+    if(!item||typeof item!=='object')continue;
+    const projected=adapter.project(item);
+    if(projected?.contentId)records[projected.contentId]=projected;
+  }
+  return records;
+}
+async function recordVocabularyExposure(item){
+  if(!item||typeof item!=='object')throw new Error('VOCABULARY_ITEM_REQUIRED');
+  const adapter=await vocabularyEvidenceAdapter();
+  adapter.expose(item,{attemptType:'exposure'});
+  return adapter.project(item);
+}
+async function recordVocabularyOutcome(item,input={}){
+  if(!item||typeof item!=='object')throw new Error('VOCABULARY_ITEM_REQUIRED');
+  if(!['correct','wrong'].includes(String(input?.outcome||'')))throw new Error('VOCABULARY_OUTCOME_INVALID');
+  const adapter=await vocabularyEvidenceAdapter();
+  adapter.outcome(item,input);
+  return adapter.project(item);
+}
+async function selectVocabularyItem(items){
+  const adapter=await vocabularyEvidenceAdapter();
+  return adapter.select(Array.isArray(items)?items:[]);
+}
 async function getComponentInfo(character){
   const normalized=String(character||'').trim();
   const data=await loadComponentData();
@@ -598,7 +647,7 @@ async function updateSettings(nextValue={}){
   return snapshot();
 }
 async function resetProgress(){const runtime=window.__KANJI5_REVIEW_RUNTIME__;const ok=runtime?.reset?runtime.reset():Boolean(state.reset?.(state.DEFAULTS||{dailyNew:5,retention:.9,maxInterval:36500,dailyGoal:20,leechThreshold:8},state.readDeck?.()||[]));try{sessionStorage.removeItem('v19RecoveryState')}catch(_){window.__KANJI5_V19_SESSION_STORAGE_DEGRADED__=true;}await clearTransient();document.dispatchEvent(new CustomEvent('kanji5:v1.9-progress-reset'));return Boolean(ok)}
-window.__KANJI5_V19_V2_BOUNDARY__=Object.freeze({getStats,getVocabulary,snapshot,startupSnapshot,refreshLearning,revealLearning,rateLearning,setExercise,setFeedback,setAdaptiveReason,clearTransient,updateSettings,resetProgress,getComponentInfo,getVisualStructureInfo,getRadicalInfo,searchKanji,listKanji,listKanjiBookmarks,setKanjiBookmark,listPersonalMnemonics,getMnemonic,saveMnemonic,createBackup:()=>state.portableBackup?.(),restoreBackup:backup=>state.restorePortableBackup?.(backup),setCustomStudyFilter,clearCustomStudyFilter,startCustomStudy,ensureEducationRuntime,startLearningSession,finishSession,startLearningExperience,startPracticeExperience,startExercise,submitExercise,dontKnowExercise,selfReportProduction,retryExercise,nextExercise,getHandwritingSkill,recordHandwritingGrade});
+window.__KANJI5_V19_V2_BOUNDARY__=Object.freeze({getStats,getVocabulary,getVocabularyLearning,recordVocabularyExposure,recordVocabularyOutcome,selectVocabularyItem,snapshot,startupSnapshot,refreshLearning,revealLearning,rateLearning,setExercise,setFeedback,setAdaptiveReason,clearTransient,updateSettings,resetProgress,getComponentInfo,getVisualStructureInfo,getRadicalInfo,searchKanji,listKanji,listKanjiBookmarks,setKanjiBookmark,listPersonalMnemonics,getMnemonic,saveMnemonic,createBackup:()=>state.portableBackup?.(),restoreBackup:backup=>state.restorePortableBackup?.(backup),setCustomStudyFilter,clearCustomStudyFilter,startCustomStudy,ensureEducationRuntime,startLearningSession,finishSession,startLearningExperience,startPracticeExperience,startExercise,submitExercise,dontKnowExercise,selfReportProduction,retryExercise,nextExercise,getHandwritingSkill,recordHandwritingGrade});
 window.__KANJI5_V19_V2_LAST_SNAPSHOT__=null;
 document.dispatchEvent(new CustomEvent('kanji5:v1.9-v2-boundary-ready'));
 if(window.__KANJI5_V19_REVIEW_BRIDGE__)void publishStartupSnapshot();else document.addEventListener('kanji5:v1.9-review-ready',()=>{void publishStartupSnapshot()},{once:true});
