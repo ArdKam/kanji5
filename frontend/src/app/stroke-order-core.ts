@@ -1,3 +1,5 @@
+import { getStrokeOrderPackStatus } from "./stroke-order-resource-manager";
+
 export const STROKE_ORDER_VERSION = "1.0.0";
 export const KANJIVG_BASE_URL = "https://raw.githubusercontent.com/KanjiVG/kanjivg/422b5538595676da918c288a4230cb5e22a1ee7e/kanji";
 
@@ -35,4 +37,63 @@ export function parseStrokePaths(svgText: string): StrokePath[] {
     unique.push(row);
   }
   return unique;
+}
+
+
+type KanjiVgPackPayload = {
+  schemaVersion: number;
+  datasetId: string;
+  count: number;
+  source?: { commit?: string; license?: string };
+  catalog?: { datasetId?: string; count?: number };
+  assets?: Record<string, string>;
+};
+
+let offlineStrokeOrderAssets: Promise<Record<string, string> | null> | null = null;
+
+export function invalidateStrokeOrderPackCache(): void {
+  offlineStrokeOrderAssets = null;
+}
+
+async function getInstalledStrokeOrderAssets(): Promise<Record<string, string> | null> {
+  if (!offlineStrokeOrderAssets) {
+    offlineStrokeOrderAssets = (async () => {
+      const status = await getStrokeOrderPackStatus().catch(() => null);
+      if (!status?.installed) return null;
+
+      const response = await fetch("./kanjivg-stroke-order-pack.json", { cache: "force-cache" });
+      if (!response.ok) return null;
+      const payload = await response.json() as KanjiVgPackPayload;
+      if (
+        payload?.schemaVersion !== 1 ||
+        payload.datasetId !== "kanji5-kanjivg-stroke-order" ||
+        payload.count !== 2136 ||
+        payload.catalog?.datasetId !== "kanji-joyo" ||
+        payload.catalog?.count !== 2136 ||
+        payload.source?.commit !== "422b5538595676da918c288a4230cb5e22a1ee7e" ||
+        payload.source?.license !== "CC BY-SA 3.0" ||
+        !payload.assets ||
+        typeof payload.assets !== "object"
+      ) {
+        throw new Error("STROKE_ORDER_LOCAL_PACK_SCHEMA_INVALID");
+      }
+      return payload.assets;
+    })().catch(() => null);
+  }
+  return offlineStrokeOrderAssets;
+}
+
+export async function loadStrokeOrderSvg(character: string): Promise<string> {
+  const normalized = normalizeStrokeOrderCharacter(character);
+  if (!normalized) throw new Error("STROKE_ORDER_INVALID_KANJI");
+
+  const assets = await getInstalledStrokeOrderAssets();
+  const localSvg = assets?.[normalized];
+  if (typeof localSvg === "string" && localSvg.length > 0) return localSvg;
+
+  const url = kanjiSvgUrl(normalized);
+  if (!url) throw new Error("STROKE_ORDER_INVALID_KANJI");
+  const response = await fetch(url, { cache: "force-cache" });
+  if (!response.ok) throw new Error("KANJIVG_REQUEST_FAILED");
+  return response.text();
 }
