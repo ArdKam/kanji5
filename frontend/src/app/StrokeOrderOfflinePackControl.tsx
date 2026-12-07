@@ -47,9 +47,9 @@ export function StrokeOrderOfflinePackControl({ language }: Props) {
     try {
       const storage = navigator.storage;
       if (storage?.estimate) {
-        const estimate = await storage.estimate();
+        const estimate = await storage.estimate().catch(() => null);
         if (
-          typeof estimate.quota === "number" &&
+          typeof estimate?.quota === "number" &&
           typeof estimate.usage === "number" &&
           typeof status.sizeBytes === "number" &&
           estimate.quota - estimate.usage < status.sizeBytes * 1.15
