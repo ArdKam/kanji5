@@ -4,6 +4,7 @@ import { getVocabulary, type KanjiCatalogItem, type VocabularyItem } from "./eng
 import { createReadingLibraryStore, type ReadingLibraryEntry, type ReadingLibraryStore } from "./reading-library-store.js";
 import "./reading-lab-focus.css";
 import "./reading-lab-playback.css";
+import "./reading-lab-library.css";
 
 const isKanji = (value: string) => /\p{Script=Han}/u.test(value);
 const READING_LAB_STORAGE_KEY = "kanji5-reading-lab-session-v1";
@@ -700,7 +701,11 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
     setPendingDeleteId(null);
     setShowRestoreNotice(false);
     setLibraryView("reader");
-    readingLibrary?.markOpened(entry.id);
+    try {
+      readingLibrary?.markOpened(entry.id);
+    } catch {
+      setLibraryLoadError(true);
+    }
     refreshReadingLibrary();
   };
 
