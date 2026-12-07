@@ -44,7 +44,8 @@ async function validateResourceManifest(manifest){
   }
   if(!/^[a-f0-9]{64}$/.test(String(manifest.manifestVersion||'')))throw new Error('SW_RESOURCE_MANIFEST_VERSION_INVALID');
   if(typeof manifest.appVersion!=='string'||!manifest.appVersion.trim())throw new Error('SW_RESOURCE_APP_VERSION_MISSING');
-  if(manifest.dataset?.id!=='kanji-joyo'||Number(manifest.dataset?.count)!==2136)throw new Error('SW_RESOURCE_DATASET_INVALID');
+  if(manifest.dataset?.id!=='kanji-joyo'||Number(manifest.dataset?.count)!==2136||
+    !/^[a-f0-9]{64}$/.test(String(manifest.dataset?.sha256||'')))throw new Error('SW_RESOURCE_DATASET_INVALID');
   const ids=new Set(),urls=new Set(),requiredUrls=new Set();
   for(const pack of manifest.packs){
     if(!pack||typeof pack!=='object'||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(String(pack.id||''))||ids.has(pack.id)){
@@ -281,7 +282,7 @@ async function inspectOptionalResourcePack(packId){
 function sendOptionalPackMessage(port,value){
   try{port.postMessage(value)}catch(_){}
 }
-async function readOptionalPackResponse(response,resource,controller,port){
+async function readOptionalPackResponse(response,resource,controller,port,expectedCatalogSha256){
   if(!response||!response.ok)throw new Error('SW_OPTIONAL_PACK_FETCH_FAILED:'+(response?.status||0));
   const chunks=[];
   let loaded=0;
@@ -323,7 +324,8 @@ async function readOptionalPackResponse(response,resource,controller,port){
     !payload.assets||typeof payload.assets!=='object'||Array.isArray(payload.assets)||Object.keys(payload.assets).length!==2136||
     payload.source?.commit!=='422b5538595676da918c288a4230cb5e22a1ee7e'||payload.source?.license!=='CC BY-SA 3.0'||
     !payload.catalog||payload.catalog.datasetId!=='kanji-joyo'||payload.catalog.count!==2136||
-    !/^[a-f0-9]{64}$/.test(String(payload.catalog.sha256||''))){
+    !/^[a-f0-9]{64}$/.test(String(payload.catalog.sha256||''))||
+    payload.catalog.sha256!==expectedCatalogSha256){
     throw new Error('SW_OPTIONAL_PACK_CONTENT_INVALID');
   }
   for(const [character,svg] of Object.entries(payload.assets)){
@@ -359,7 +361,7 @@ async function downloadOptionalResourcePack(packId,downloadKey,port){
     if(!verified||!await resourceResponseMatches(verified,resource)){
       if(verified)await cache.delete(key);
       const fresh=await fetch(key,{cache:'no-store',signal:controller.signal});
-      verified=await readOptionalPackResponse(fresh,resource,controller,port);
+      verified=await readOptionalPackResponse(fresh,resource,controller,port,manifest.dataset.sha256);
       if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
       await cache.put(key,verified.clone());
       if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
