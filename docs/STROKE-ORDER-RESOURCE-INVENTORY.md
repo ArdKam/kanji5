@@ -30,6 +30,16 @@ The default report path is artifacts/stroke-order-resource-inventory.json. The s
 
 A 404 or invalid SVG is reported explicitly and causes the command to fail after writing the partial report. Retryable network/5xx failures receive bounded retries. The inventory never declares the complete library ready when even one catalog asset is missing.
 
+## Pinned source-tree baseline (2026-12-07)
+
+The exact KanjiVG Git tree at commit `422b5538595676da918c288a4230cb5e22a1ee7e` was compared with the current Jōyō catalog:
+
+- Catalog: 2,136 unique Jōyō characters.
+- Matching SVG files: 2,136 / 2,136 (no missing filenames in the pinned Git tree).
+- Sum of Git blob sizes for those 2,136 SVGs: 8,656,881 bytes (8.26 MiB raw).
+
+This is a raw Git-object size baseline, not a compressed network-transfer result or an application-pack size. The inventory command still needs to download and validate the files and measure per-file and combined gzip/Brotli sizes before choosing the final packaging strategy.
+
 ## Decision gate after measurement
 
 Use the report to choose between:
