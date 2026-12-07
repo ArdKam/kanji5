@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatNumber, t, type Language } from "./i18n";
 import { learningCopy } from "./learning-copy";
-import { kanjiSvgUrl, normalizeStrokeOrderCharacter, parseStrokePaths, type StrokePath } from "./stroke-order-core";
+import { loadStrokeOrderSvg, normalizeStrokeOrderCharacter, parseStrokePaths, type StrokePath } from "./stroke-order-core";
 
 export function StrokeOrderViewer({ character, language, mode = "learning" }: { character: string; language: Language; mode?: "learning" | "dictionary-loop" }) {
   const activeCharacter = normalizeStrokeOrderCharacter(character);
@@ -48,11 +48,7 @@ export function StrokeOrderViewer({ character, language, mode = "learning" }: { 
 
     setLoading(true);
     (async () => {
-      const url = kanjiSvgUrl(normalized);
-      if (!url) throw new Error("Invalid kanji");
-      const response = await fetch(url, { cache: "force-cache" });
-      if (!response.ok) throw new Error("KanjiVG request failed");
-      const svg = await response.text();
+      const svg = await loadStrokeOrderSvg(normalized);
       const next = parseStrokePaths(svg);
       if (!next.length) throw new Error("No stroke paths found");
       if (!active) return;
