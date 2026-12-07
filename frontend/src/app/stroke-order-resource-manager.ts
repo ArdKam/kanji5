@@ -33,6 +33,7 @@ function requestWorkerEvent<T>(
   message: Record<string, unknown>,
   terminalStages: string[],
   onEvent?: (event: StrokeOrderPackProgress & { stage: string; status?: string; [key: string]: unknown }) => void,
+  timeoutMs = 180000,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const channel = new MessageChannel();
@@ -47,7 +48,7 @@ function requestWorkerEvent<T>(
     };
     const timeout = window.setTimeout(
       () => finish(new Error("STROKE_ORDER_RESOURCE_REQUEST_TIMEOUT")),
-      30000,
+      timeoutMs,
     );
     channel.port1.onmessage = event => {
       const payload = event.data as StrokeOrderPackProgress & {
