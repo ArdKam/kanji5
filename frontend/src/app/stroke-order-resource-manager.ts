@@ -22,9 +22,9 @@ async function getActiveWorker(): Promise<ServiceWorker> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     throw new Error("STROKE_ORDER_SERVICE_WORKER_UNAVAILABLE");
   }
-  const registration = await navigator.serviceWorker.ready;
-  const worker = navigator.serviceWorker.controller || registration.active;
-  if (!worker) throw new Error("STROKE_ORDER_SERVICE_WORKER_NOT_ACTIVE");
+  const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+  const worker = navigator.serviceWorker.controller || registration?.active;
+  if (!registration || !worker) throw new Error("STROKE_ORDER_SERVICE_WORKER_NOT_ACTIVE");
   return worker;
 }
 
@@ -33,7 +33,7 @@ function requestWorkerEvent<T>(
   message: Record<string, unknown>,
   terminalStages: string[],
   onEvent?: (event: StrokeOrderPackProgress & { stage: string; status?: string; [key: string]: unknown }) => void,
-  timeoutMs = 180000,
+  timeoutMs = 5000,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const channel = new MessageChannel();
@@ -95,6 +95,7 @@ export async function installStrokeOrderPack(
       { type: "KANJI5_RESOURCE_PACK_INSTALL", packId: PACK_ID, requestId },
       ["ready"],
       event => onProgress?.(event),
+      600000,
     );
     return response;
   } finally {
