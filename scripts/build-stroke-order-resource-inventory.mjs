@@ -208,12 +208,22 @@ function parseArguments(argv, root) {
 async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const args = parseArguments(process.argv.slice(2), root);
-  const parsed = JSON.parse(await readFile(args.catalogPath, "utf8"));
+  const catalogBytes = await readFile(args.catalogPath);
+  const parsed = JSON.parse(catalogBytes.toString("utf8"));
   const catalog = Array.isArray(parsed?.kanji) ? parsed.kanji : [];
+  if (Number(parsed?.count) !== 2136 || catalog.length !== 2136) {
+    throw new Error("STROKE_INVENTORY_JOYO_CATALOG_COUNT_INVALID:" + catalog.length);
+  }
   const report = await buildStrokeOrderInventory(catalog, {
     concurrency: args.concurrency,
     maxRetries: args.retries,
   });
+  report.catalog = {
+    datasetId: "kanji-joyo",
+    count: catalog.length,
+    source: String(parsed?.source || "unknown"),
+    sha256: sha256(catalogBytes),
+  };
   await mkdir(path.dirname(args.outputPath), { recursive: true });
   await writeFile(args.outputPath, JSON.stringify(report, null, 2) + "\n", "utf8");
 
