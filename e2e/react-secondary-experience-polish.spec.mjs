@@ -526,9 +526,7 @@ test("Saved readings retain source metadata, sentence progress, and notes when r
   expect(savedPayload.entries[0].title).toBe("My first saved reading");
   expect(savedPayload.entries[0].source).toBe("Personal study notes");
   expect(savedPayload.entries[0].activeSentenceIndex).toBe(1);
-  expect(savedPayload.entries[0].sentenceAnnotations).toEqual(expect.objectContaining({
-    [Object.keys(savedPayload.entries[0].sentenceAnnotations)[0]]: "Review the time expression 明日."
-  }));
+  expect(Object.values(savedPayload.entries[0].sentenceAnnotations)).toContain("Review the time expression 明日.");
 
   await reader.locator(".reading-library-tab").nth(1).click();
   const savedRow = dialog.locator(".reading-library-item");
@@ -559,7 +557,10 @@ test("Saved readings retain source metadata, sentence progress, and notes when r
 
 test("Saved Reading Library copy is Persian-localized", async ({ page }) => {
   await clean(page, "fa");
-  const dialog = await openMenuItem(page, "خواندن متن ژاپنی");
+  await page.getByRole("button", { name: "بیشتر", exact: true }).click();
+  const menu = page.locator("#header-tools-menu");
+  await menu.getByRole("button", { name: "خواندن متن ژاپنی", exact: true }).click();
+  const dialog = page.getByRole("dialog").last();
   const reader = dialog.locator(".reading-lab");
   await reader.locator(".reading-library-tab").nth(1).click();
   await expect(reader.locator(".reading-library-empty")).toContainText("هنوز متنی ذخیره نکرده‌ای");
