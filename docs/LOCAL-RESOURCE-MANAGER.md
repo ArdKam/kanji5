@@ -41,6 +41,8 @@ Pack caches include their content-derived version in the cache name. A release t
 
 The 2,136-file KanjiVG library is generated as one optional `stroke-order-pack.json` from the exact pinned source revision. The verified inventory contains 22,366 stroke paths and measured 8.87 MiB raw JSON, 1.31 MiB gzip, and 0.94 MiB Brotli. Compression values describe the generated payload; actual HTTP transfer encoding depends on the hosting response.
 
+The optional pack's embedded catalog SHA-256 must match the Jōyō dataset SHA-256 in `resources/manifest.json`; a pack built for a different catalog cannot be activated.
+
 The optional pack is **not** in the service-worker shell and is never fetched during first-run installation. The worker records its manifest metadata only. In Settings, a learner can explicitly download the complete pack. The worker streams progress to the page, supports cancellation, checks exact byte length and SHA-256, parses the JSON contract, verifies all 2,136 Han-character SVG entries and the pinned KanjiVG revision/licence, and only then writes a separate optional active pointer. Interrupted or invalid data is never activated. The new pointer is independent of the required startup-pack pointer.
 
 The stroke-order viewer checks the optional-pack status once per page session. When installed, it loads the shared pack and serves the selected kanji from memory; otherwise, the existing on-demand KanjiVG request remains the fallback. Learner data, FSRS, learning evidence, and review scheduling are not changed.
