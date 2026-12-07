@@ -3668,9 +3668,3 @@ html[lang="fa"] .dialog.secondary-page-dialog.mnemonics-dialog .prepared-mnemoni
 
 
 /* Optional stroke-order resources: explicit, non-blocking offline installation. */
-.settings-offline-resources{display:grid;gap:8px}
-.settings-offline-resources h4,.settings-offline-resources p{margin:0}
-.settings-offline-resource-progress progress{width:100%}
-.settings-offline-resource-actions{display:flex;flex-wrap:wrap;gap:8px}
-.settings-offline-resource-attribution{font-size:11px}
-.settings-offline-resource-error{color:var(--shu)}
