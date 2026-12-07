@@ -71,6 +71,7 @@ assert.equal(result.kind, "reading-track-editorial-review-workbench");
 assert.equal(result.status, "review-material-only");
 assert.equal(result.curriculumActivationAllowed, false);
 assert.equal(result.frequencySource.dataset, READING_FREQUENCY_SOURCE.dataset);
+assert.equal(READING_FREQUENCY_SOURCE.downloadUrl, "https://shiberu.app/data/frequency/ja-frequency-latest.tsv");
 assert.match(result.frequencySource.checksum, /^[a-f0-9]{64}$/);
 assert.equal(result.summary.vocabularyEntries, 5);
 assert.equal(result.summary.characters, 8);
