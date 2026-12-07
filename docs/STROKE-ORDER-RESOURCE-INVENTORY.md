@@ -30,37 +30,40 @@ The default report path is artifacts/stroke-order-resource-inventory.json. The s
 
 A 404 or invalid SVG is reported explicitly and causes the command to fail after writing the partial report. Retryable network/5xx failures receive bounded retries. The inventory never declares the complete library ready when even one catalog asset is missing.
 
-## Pinned source-tree baseline (2026-12-07)
+## Measured inventory (2026-12-07)
 
-The exact KanjiVG Git tree at commit `422b5538595676da918c288a4230cb5e22a1ee7e` was compared with the current Jōyō catalog:
+The complete inventory was run against the exact Jōyō catalog and pinned KanjiVG revision above. The full report contains a SHA-256 for each SVG and is identified by its own checksum.
 
-- Catalog: 2,136 unique Jōyō characters.
-- Matching SVG files: 2,136 / 2,136 (no missing filenames in the pinned Git tree).
-- Sum of Git blob sizes for those 2,136 SVGs: 8,656,881 bytes (8.26 MiB raw).
+| Measurement | Result |
+|---|---:|
+| Jōyō catalog | 2,136 unique kanji |
+| SVG files available | 2,136 / 2,136 |
+| Missing / invalid / fetch errors | 0 / 0 / 0 |
+| Total stroke paths | 22,366 |
+| Raw SVG bytes | 8,656,881 (8.26 MiB) |
+| Per-file gzip total | 3,634,178 bytes (3.47 MiB) |
+| Per-file Brotli total | 2,853,152 bytes (2.72 MiB) |
+| Combined JSON pack, raw | 9,304,037 bytes (8.87 MiB) |
+| Combined JSON pack, gzip | 1,371,536 bytes (1.31 MiB) |
+| Combined JSON pack, Brotli | 987,525 bytes (0.94 MiB) |
 
-This is a raw Git-object size baseline, not a compressed network-transfer result or an application-pack size. The inventory command still needs to download and validate the files and measure per-file and combined gzip/Brotli sizes before choosing the final packaging strategy.
+The per-file totals describe the cost of compressing every SVG independently. The combined-pack totals compress the complete JSON map as one resource and therefore benefit from shared JSON/SVG markup. These are deterministic local compression measurements, not a claim about the exact content-encoding selected by GitHub Pages or a user's CDN/network.
 
-## Full downloaded and verified inventory (2026-12-07)
+**Evidence identifiers**
 
-GitHub Actions run [47810264787](https://github.com/ArdKam/kanji5/actions/runs/47810264787) downloaded and validated every asset from the pinned revision:
+- Jōyō catalog SHA-256: bb1361a3010d0bde4b487c34966d5fde52eb362a3d34ba342cc76ed50057e15f
+- Inventory report SHA-256: dace04eb6c42ef08e0c0c96c9437a434798edf80121d208710c167e5407104f2
+- GitHub Actions artifact: kanjivg-stroke-order-inventory (run 47810264787)
 
-- Requested: 2,136; verified: 2,136; missing: 0; errors: 0.
-- Total stroke paths: 22,366.
-- Raw SVGs: 8.26 MiB.
-- Sum of individually compressed files: 3.47 MiB gzip; 2.72 MiB Brotli. These totals include per-file compression overhead and are not the transfer size of one combined response.
-- Combined JSON pack: 8.87 MiB raw; 1.31 MiB gzip; 0.94 MiB Brotli.
+## Packaging decision
 
-The small combined compressed size supports a **single optional pack** rather than sharding. It must remain outside the required-for-startup shell and must not be added to the 2,202 KB initial application asset budget. This is a measurement decision only; no learner-facing downloader or pack activation is shipped by the inventory tool.
+A **single optional pack** is the preferred next implementation. Its combined compressed representation is under 1 MiB with Brotli and under 1.4 MB with gzip; sharding is not justified by the measured transfer size. The full decoded JSON map is 8.87 MiB, which should still be checked for parse time and storage behavior on a representative low-memory device before release.
 
-The machine-readable report is preserved as the kanjivg-stroke-order-inventory artifact in the workflow run above (14-day retention).
+This measurement does **not** make the pack required for startup. Keep stroke order on-demand until the optional pack can be explicitly provisioned, verified, activated atomically, repaired after eviction, and removed by the learner. The existing per-kanji network/cache fallback must remain available when the optional pack is absent or invalid.
 
-## Decision gate after measurement
+## Next implementation gate
 
-Use the report to choose between:
-1. a single compressed optional library pack with explicit download and verification; or
-2. a sharded optional pack if one large asset is too costly to parse or store.
-
-Do not add all SVGs to the startup shell or the required-for-startup resource packs. The existing 2,202 KB startup asset budget remains unchanged. Do not remove the existing on-demand KanjiVG fallback until the full offline pack is installed and verified.
+Prototype a single optional resource pack with explicit user-initiated download, visible progress, cancellation/retry, SHA-256 verification, atomic activation, storage-quota checks, and removal. Do not add it to the startup shell or required-for-startup packs. The existing 2,202 KB startup asset budget remains unchanged. Do not remove the existing on-demand KanjiVG fallback until the optional pack is installed and verified.
 
 ## Validation
 
