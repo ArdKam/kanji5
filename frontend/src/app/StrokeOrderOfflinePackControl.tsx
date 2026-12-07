@@ -60,6 +60,8 @@ export function StrokeOrderOfflinePackControl({ language }: Props) {
       if (storage?.persist) {
         const persisted = await storage.persist().catch(() => false);
         setStorageWarning(!persisted);
+      } else {
+        setStorageWarning(true);
       }
 
       const installed = await installStrokeOrderPack(nextProgress => {
