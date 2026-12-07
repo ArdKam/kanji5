@@ -657,6 +657,7 @@ export function ReadingLab({ catalog, language, onSelectKanji, onSelectWord }: {
         sentenceAttempts,
       });
       setActiveLibraryId(saved.id);
+      readingLibrary.markOpened(saved.id);
       setLibraryEntries(readingLibrary.list());
       setLibraryLoadError(false);
       setLibraryFeedback("saved");
