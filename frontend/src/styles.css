@@ -3768,3 +3768,22 @@ html[lang="fa"] .dialog.secondary-page-dialog.mnemonics-dialog .prepared-mnemoni
     width:100%;
   }
 }
+
+.settings-offline-resource-attribution{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:5px;
+  color:var(--mute);
+  font-size:11px;
+  line-height:1.55;
+}
+.settings-offline-resource-attribution a{
+  color:inherit;
+  text-decoration:underline;
+  text-decoration-color:var(--line-interactive);
+  text-underline-offset:3px;
+}
+.settings-offline-resource-attribution a:hover{
+  color:var(--shu);
+}
