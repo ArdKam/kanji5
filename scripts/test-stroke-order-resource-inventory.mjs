@@ -68,12 +68,13 @@ assert.equal(missing.complete, false);
 assert.equal(missing.summary.missing, 1);
 assert.deepEqual(missing.failures.map(item => item.character), ["学"]);
 
-const retries = await buildStrokeOrderInventory(
+let retryCalls = 0;
+const retried = await buildStrokeOrderInventory(
   [{ character: "日" }],
   {
     fetchImpl: async () => {
-      retries.calls = (retries.calls || 0) + 1;
-      return retries.calls === 1
+      retryCalls += 1;
+      return retryCalls === 1
         ? { ok: false, status: 503, headers: { get: () => null } }
         : { ok: true, status: 200, text: async () => svgFor("kvg:日") };
     },
@@ -81,6 +82,7 @@ const retries = await buildStrokeOrderInventory(
     maxRetries: 1,
   }
 );
-assert.equal(retries.complete, true);
+assert.equal(retried.complete, true);
+assert.equal(retryCalls, 2);
 
 console.log("KanjiVG stroke-order resource inventory contracts passed.");
