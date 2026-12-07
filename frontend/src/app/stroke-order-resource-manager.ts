@@ -33,7 +33,7 @@ function requestWorkerEvent<T>(
   message: Record<string, unknown>,
   terminalStages: string[],
   onEvent?: (event: StrokeOrderPackProgress & { stage: string; status?: string; [key: string]: unknown }) => void,
-  timeoutMs = 5000,
+  timeoutMs = 1500,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const channel = new MessageChannel();
