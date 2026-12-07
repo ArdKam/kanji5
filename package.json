@@ -12,7 +12,8 @@
     "e2e:ui": "playwright test --ui",
     "test:v1.6:release": "node scripts/test-v1.6-release.mjs",
     "test:v1.9:release": "node scripts/test-v1.9-release.mjs",
-    "e2e:visual:coverage": "playwright test e2e/design-system-visual-coverage.spec.mjs --reporter=line"
+    "e2e:visual:coverage": "playwright test e2e/design-system-visual-coverage.spec.mjs --reporter=line",
+    "reading:editorial-workbench": "node scripts/build-reading-track-review-workbench.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.59.0"
