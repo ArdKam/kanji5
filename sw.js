@@ -233,6 +233,182 @@ async function resourcePackCacheFirst(request){
   }
 }
 
+
+async function fetchResourceManifestForOptionalPack(){
+  try{
+    const response=await fetch(RESOURCE_MANIFEST_URL,{cache:'no-store'});
+    if(response.ok)return await validateResourceManifest(await response.json());
+    throw new Error('SW_RESOURCE_MANIFEST_FETCH_FAILED:'+response.status);
+  }catch(error){
+    const shell=await caches.open(CACHE);
+    const cached=await shell.match(RESOURCE_MANIFEST_URL,{ignoreSearch:true});
+    if(cached)return await validateResourceManifest(await cached.json());
+    throw error;
+  }
+}
+async function inspectOptionalResourcePack(packId){
+  const manifest=await fetchResourceManifestForOptionalPack();
+  const pack=manifest.packs.find(item=>item.id===packId);
+  if(!pack)return {available:false,installed:false,packId,manifestVersion:manifest.manifestVersion};
+  if(pack.requiredForStartup)throw new Error('SW_OPTIONAL_PACK_MARKED_REQUIRED:'+packId);
+  if(pack.id!=='stroke-order-library'||pack.resources.length!==1||pack.resources[0].url!=='./stroke-order-pack.json'){
+    throw new Error('SW_OPTIONAL_PACK_CONTRACT_INVALID:'+packId);
+  }
+  const resource={...pack.resources[0],cacheName:resourcePackCacheName(pack)};
+  const active=await readOptionalResourceState();
+  let installed=false;
+  if(active?.packId===pack.id&&active.version===pack.version&&active.resource?.sha256===resource.sha256){
+    const cache=await caches.open(resource.cacheName);
+    const response=await cache.match(absoluteResourceUrl(resource).href,{ignoreSearch:true});
+    installed=Boolean(response&&await resourceResponseMatches(response,resource));
+    if(installed)VERIFIED_RESOURCE_KEYS.add(verifiedResourceKey(resource));
+    else{
+      if(response)await cache.delete(absoluteResourceUrl(resource).href);
+      const control=await caches.open(RESOURCE_CONTROL_CACHE);
+      await control.delete(RESOURCE_OPTIONAL_ACTIVE_KEY);
+    }
+  }
+  return {
+    available:true,
+    installed,
+    packId:pack.id,
+    version:pack.version,
+    sizeBytes:resource.sizeBytes,
+    manifestVersion:manifest.manifestVersion,
+    source:manifest.dataset?.source||null,
+  };
+}
+function sendOptionalPackMessage(port,value){
+  try{port.postMessage(value)}catch(_){}
+}
+async function readOptionalPackResponse(response,resource,controller,port){
+  if(!response||!response.ok)throw new Error('SW_OPTIONAL_PACK_FETCH_FAILED:'+(response?.status||0));
+  const chunks=[];
+  let loaded=0;
+  if(response.body?.getReader){
+    const reader=response.body.getReader();
+    try{
+      while(true){
+        if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
+        const result=await reader.read();
+        if(result.done)break;
+        const chunk=result.value instanceof Uint8Array?result.value:new Uint8Array(result.value);
+        loaded+=chunk.byteLength;
+        if(loaded>resource.sizeBytes)throw new Error('SW_OPTIONAL_PACK_SIZE_OVERFLOW');
+        chunks.push(chunk);
+        sendOptionalPackMessage(port,{kind:'progress',loaded,total:resource.sizeBytes,percent:Math.min(99,Math.floor(loaded/resource.sizeBytes*100))});
+      }
+    }catch(error){
+      try{await reader.cancel()}catch(_){}
+      throw error;
+    }finally{
+      try{reader.releaseLock()}catch(_){}
+    }
+  }else{
+    const buffer=await response.arrayBuffer();
+    const chunk=new Uint8Array(buffer);
+    loaded=chunk.byteLength;
+    chunks.push(chunk);
+    sendOptionalPackMessage(port,{kind:'progress',loaded,total:resource.sizeBytes,percent:Math.min(99,Math.floor(loaded/resource.sizeBytes*100))});
+  }
+  if(loaded!==resource.sizeBytes)throw new Error('SW_OPTIONAL_PACK_SIZE_MISMATCH:'+loaded+':'+resource.sizeBytes);
+  const bytes=new Uint8Array(loaded);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+  const verified=new Response(bytes,{headers:{'Content-Type':resource.contentType||'application/json','Cache-Control':'no-store'}});
+  if(!await resourceResponseMatches(verified,resource))throw new Error('SW_OPTIONAL_PACK_INTEGRITY_FAILURE');
+  return verified;
+}
+async function downloadOptionalResourcePack(packId,downloadKey,port){
+  if(OPTIONAL_RESOURCE_DOWNLOADS.has(downloadKey)){
+    sendOptionalPackMessage(port,{kind:'error',code:'DOWNLOAD_ALREADY_RUNNING'});
+    return;
+  }
+  const controller=new AbortController();
+  OPTIONAL_RESOURCE_DOWNLOADS.set(downloadKey,controller);
+  let newCacheName='';
+  try{
+    const manifest=await fetchResourceManifestForOptionalPack();
+    const pack=manifest.packs.find(item=>item.id===packId);
+    if(!pack)throw new Error('SW_OPTIONAL_PACK_NOT_AVAILABLE:'+packId);
+    if(pack.requiredForStartup||pack.id!=='stroke-order-library'||pack.resources.length!==1||pack.resources[0].url!=='./stroke-order-pack.json'){
+      throw new Error('SW_OPTIONAL_PACK_CONTRACT_INVALID:'+packId);
+    }
+    const sourceResource=pack.resources[0];
+    const resource={...sourceResource,cacheName:resourcePackCacheName(pack)};
+    newCacheName=resource.cacheName;
+    sendOptionalPackMessage(port,{kind:'started',packId,version:pack.version,total:resource.sizeBytes});
+    const cache=await caches.open(resource.cacheName);
+    const key=absoluteResourceUrl(resource).href;
+    let verified=await cache.match(key,{ignoreSearch:true});
+    if(!verified||!await resourceResponseMatches(verified,resource)){
+      if(verified)await cache.delete(key);
+      const fresh=await fetch(key,{cache:'no-store',signal:controller.signal});
+      verified=await readOptionalPackResponse(fresh,resource,controller,port);
+      if(controller.signal.aborted)throw new Error('SW_OPTIONAL_PACK_DOWNLOAD_CANCELLED');
+      await cache.put(key,verified.clone());
+    }else{
+      sendOptionalPackMessage(port,{kind:'progress',loaded:resource.sizeBytes,total:resource.sizeBytes,percent:100});
+    }
+    // A successful hash verification is the only point where the optional
+    // pack becomes visible to fetch handlers and the stroke-order viewer.
+    const active={
+      schemaVersion:1,
+      packId:pack.id,
+      version:pack.version,
+      cacheName:resource.cacheName,
+      resource,
+      activatedAt:new Date().toISOString(),
+    };
+    const control=await caches.open(RESOURCE_CONTROL_CACHE);
+    const previous=await readOptionalResourceState();
+    await control.put(RESOURCE_OPTIONAL_ACTIVE_KEY,new Response(JSON.stringify(active),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}}));
+    VERIFIED_RESOURCE_KEYS.add(verifiedResourceKey(resource));
+    if(previous?.cacheName&&previous.cacheName!==resource.cacheName){
+      await caches.delete(previous.cacheName);
+    }
+    sendOptionalPackMessage(port,{kind:'done',installed:true,packId:pack.id,version:pack.version,total:resource.sizeBytes});
+  }catch(error){
+    const code=controller.signal.aborted?'DOWNLOAD_CANCELLED':String(error?.message||'OPTIONAL_PACK_DOWNLOAD_FAILED');
+    sendOptionalPackMessage(port,{kind:'error',code});
+    if(newCacheName){
+      const active=await readOptionalResourceState();
+      if(active?.cacheName!==newCacheName){
+        const cache=await caches.open(newCacheName);
+        const keys=await cache.keys();
+        if(!keys.length)await caches.delete(newCacheName);
+      }
+    }
+  }finally{
+    if(OPTIONAL_RESOURCE_DOWNLOADS.get(downloadKey)===controller)OPTIONAL_RESOURCE_DOWNLOADS.delete(downloadKey);
+    try{port.close()}catch(_){}
+  }
+}
+self.addEventListener('message',event=>{
+  const data=event.data||{};
+  const port=event.ports?.[0];
+  if(!port)return;
+  const packId=String(data.packId||'stroke-order-library');
+  const downloadKey=String(event.source?.id||'unknown-client');
+  if(data.type==='KANJI5_RESOURCE_PACK_STATUS'){
+    const task=inspectOptionalResourcePack(packId)
+      .then(status=>sendOptionalPackMessage(port,{kind:'status',...status}))
+      .catch(error=>sendOptionalPackMessage(port,{kind:'error',code:String(error?.message||'RESOURCE_STATUS_FAILED')}));
+    event.waitUntil(task);
+    return;
+  }
+  if(data.type==='KANJI5_RESOURCE_PACK_DOWNLOAD'){
+    event.waitUntil(downloadOptionalResourcePack(packId,downloadKey,port));
+    return;
+  }
+  if(data.type==='KANJI5_RESOURCE_PACK_CANCEL'){
+    const controller=OPTIONAL_RESOURCE_DOWNLOADS.get(downloadKey);
+    if(controller)controller.abort();
+    sendOptionalPackMessage(port,{kind:'cancel-requested',cancelled:Boolean(controller)});
+    port.close();
+  }
+});
+
 async function precacheReactManifest(cache){
   const manifestUrl='./react-dist/manifest.json';
   const response=await fetch(manifestUrl,{cache:'no-store'});
