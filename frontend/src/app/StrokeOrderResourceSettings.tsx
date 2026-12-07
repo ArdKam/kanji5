@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { t, type Language } from "./i18n";
+import { formatNumber, t, type Language } from "./i18n";
 import {
   beginStrokeOrderPackDownload,
   getStrokeOrderPackStatus,
@@ -7,7 +7,6 @@ import {
   type StrokeOrderPackStatus,
 } from "./resource-manager-client";
 import { resetStrokeOrderPackAvailabilityCache } from "./stroke-order-core";
-import { formatNumber } from "./i18n";
 
 function formatProgress(progress: StrokeOrderPackProgress, language: Language) {
   const format = (value: number) => formatNumber(value, language);
@@ -105,7 +104,7 @@ export function StrokeOrderResourceSettings({ language }: { language: Language }
       </div>
 
       {checking ? (
-        <p className="settings-offline-resource-status" role="status">{t("strokeOrderLibraryDownloading", language)}</p>
+        <p className="settings-offline-resource-status" role="status">{t("strokeOrderLibraryChecking", language)}</p>
       ) : installed ? (
         <p className="settings-offline-resource-status is-installed" role="status">
           {t("strokeOrderLibraryInstalled", language)}
