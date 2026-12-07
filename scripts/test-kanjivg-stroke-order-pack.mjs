@@ -40,7 +40,7 @@ assert.equal(pack.catalog.sha256, createHash("sha256").update(catalogBytes).dige
 assert.equal(pack.source.license, "CC BY-SA 3.0");
 assert.equal(typeof pack.assets["日"], "string");
 assert.match(pack.assets["日"], /<svg/);
-assert.throws(
+await assert.rejects(
   () => buildKanjiVgStrokeOrderPack({ count: 1, kanji: [{}] }, Buffer.from("{}"), { fetchImpl }),
   /STROKE_ORDER_PACK_CATALOG_COUNT_INVALID/
 );
