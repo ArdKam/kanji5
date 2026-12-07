@@ -177,7 +177,7 @@ async function activateStagedResourcePacks(){
     const optionalPack=state.optionalPacks.find(pack=>pack.id===optionalState.packId&&pack.version===optionalState.version);
     const optionalResource=optionalPack?.resources.find(resource=>resource.url===optionalState.resource?.url);
     let valid=false;
-    if(optionalResource&&optionalState.resource?.sha256===optionalResource.sha256){
+    if(optionalResource&&optionalState.resource?.sha256===optionalResource.sha256&&optionalState.catalogSha256===state.dataset?.sha256){
       const cache=await caches.open(optionalResource.cacheName);
       const response=await cache.match(absoluteResourceUrl(optionalResource).href,{ignoreSearch:true});
       valid=Boolean(response&&await resourceResponseMatches(response,optionalResource));
@@ -257,7 +257,7 @@ async function inspectOptionalResourcePack(packId){
   const resource=pack.resources[0];
   const active=await readOptionalResourceState();
   let installed=false;
-  if(active?.packId===pack.id&&active.version===pack.version&&active.resource?.sha256===resource.sha256){
+  if(active?.packId===pack.id&&active.version===pack.version&&active.catalogSha256===activeState.dataset?.sha256&&active.resource?.sha256===resource.sha256){
     const cache=await caches.open(resource.cacheName);
     const response=await cache.match(absoluteResourceUrl(resource).href,{ignoreSearch:true});
     installed=Boolean(response&&await resourceResponseMatches(response,resource));
@@ -375,6 +375,7 @@ async function downloadOptionalResourcePack(packId,downloadKey,port){
       schemaVersion:1,
       packId:pack.id,
       version:pack.version,
+      catalogSha256:manifest.dataset.sha256,
       cacheName:resource.cacheName,
       resource,
       activatedAt:new Date().toISOString(),
