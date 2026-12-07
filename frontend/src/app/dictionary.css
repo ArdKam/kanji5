@@ -1655,3 +1655,57 @@
 .dictionary-reading-values{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0;}
 .dictionary-reading-item{display:inline-flex;align-items:center;gap:4px;min-height:44px;white-space:nowrap;}
 .dictionary-reading-item .dictionary-audio-button{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;}
+
+
+.stroke-order-offline-pack{
+  display:grid;
+  gap:7px;
+  min-width:0;
+  padding:10px 11px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--washi);
+}
+.stroke-order-offline-pack-heading{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
+}
+.stroke-order-offline-pack-heading strong{
+  color:var(--ink);
+  font-size:var(--text-sm);
+  font-weight:850;
+}
+.stroke-order-offline-pack-heading span{
+  flex:0 0 auto;
+  color:var(--mute);
+  font-size:var(--text-xs);
+  font-variant-numeric:tabular-nums;
+}
+.stroke-order-offline-pack p{
+  margin:0;
+  color:var(--mute);
+  font-size:var(--text-xs);
+  line-height:1.55;
+}
+.stroke-order-offline-pack .stroke-order-offline-pack-ready{
+  color:var(--ai);
+  font-weight:800;
+}
+.stroke-order-offline-pack .stroke-order-offline-pack-error{
+  color:var(--shu);
+}
+.stroke-order-offline-pack-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.stroke-order-offline-pack-actions .button{
+  min-height:44px;
+}
+@media(max-width:520px){
+  .stroke-order-offline-pack{padding:10px;}
+  .stroke-order-offline-pack-actions .button{width:100%;}
+}
