@@ -327,7 +327,7 @@ async function readOptionalPackResponse(response,resource,controller,port){
     throw new Error('SW_OPTIONAL_PACK_CONTENT_INVALID');
   }
   for(const [character,svg] of Object.entries(payload.assets)){
-    if(Array.from(character).length!==1||!/^\\p{Script=Han}$/u.test(character)||
+    if(Array.from(character).length!==1||!/^\p{Script=Han}$/u.test(character)||
       typeof svg!=='string'||!svg.includes('<svg')||!svg.includes('<path')){
       throw new Error('SW_OPTIONAL_PACK_ASSET_INVALID:'+character);
     }
