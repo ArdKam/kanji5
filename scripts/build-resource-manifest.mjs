@@ -50,6 +50,7 @@ async function readJson(root, relativePath) {
 export async function buildResourceManifest(root = DEFAULT_ROOT) {
   const packageJson = await readJson(root, "package.json");
   const kanjiData = await readJson(root, "kanji-data.json");
+  const kanjiDataBytes = await fs.readFile(path.join(root, "kanji-data.json"));
   const kanjiCount = Array.isArray(kanjiData?.kanji) ? kanjiData.kanji.length : 0;
 
   if (kanjiCount !== 2136 || Number(kanjiData?.count) !== 2136) {
@@ -102,6 +103,7 @@ export async function buildResourceManifest(root = DEFAULT_ROOT) {
       id: "kanji-joyo",
       count: kanjiCount,
       source: String(kanjiData?.source || "Pinned Jōyō dataset"),
+      sha256: sha256(kanjiDataBytes),
     },
     packs,
   };
