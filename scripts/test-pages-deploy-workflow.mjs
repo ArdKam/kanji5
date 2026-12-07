@@ -46,3 +46,17 @@ assert.match(source, /node scripts\/stage-pages-site\.mjs/);
 assert.match(source, /path: _site/);
 assert.doesNotMatch(source, /git add react-dist/);
 assert.doesNotMatch(source, /git push origin/);
+
+  
+// Lazy legacy runtime assets must be staged, verified and checked against the live Pages deployment,
+// but must not be added to the initial service-worker precache graph.
+const verificationSource=fs.readFileSync("scripts/verify-pages-site.mjs","utf8");
+const serviceWorker=fs.readFileSync("sw.js","utf8");
+assert.ok(stagingSource.includes('for(const asset of ["v2-vocabulary-learning-core.js"])required.add(asset);'));
+assert.ok(verificationSource.includes('"v2-vocabulary-learning-core.js"'));
+assert.ok(source.includes('fetch_with_retry "$base/v2-vocabulary-learning-core.js" /tmp/kanji5-vocabulary-learning-core.js "createVocabularyEvidenceAdapter"'));
+assert.ok(source.includes('verify_live_matches_staged "$base/v2-vocabulary-learning-core.js" _site/v2-vocabulary-learning-core.js /tmp/kanji5-live-vocabulary-learning-core.js'));
+const shellLine=serviceWorker.split("\n").find(line=>line.startsWith("const SHELL="));
+assert.ok(shellLine,"Service worker SHELL declaration must exist.");
+assert.ok(!shellLine.includes("./v2-vocabulary-learning-core.js"),"Vocabulary evidence runtime must remain outside initial precache.");
+console.log("Lazy vocabulary runtime is included in Pages artifacts and live-verified without eager precaching.");
