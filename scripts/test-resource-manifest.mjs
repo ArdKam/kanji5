@@ -70,6 +70,19 @@ if (optionalPackPresent) expectedResourceUrls.push("./stroke-order-pack.json");
 assert.deepEqual([...resourceUrls].sort(), expectedResourceUrls.sort(),
   "Resource manifest must cover core offline assets and only include the optional stroke-order pack when generated");
 
+if (optionalPackPresent) {
+  const packed = JSON.parse(await fs.readFile(path.join(root, "stroke-order-pack.json"), "utf8"));
+  assert.equal(packed.schemaVersion, 1);
+  assert.equal(packed.datasetId, "kanji5-kanjivg-stroke-order");
+  assert.equal(packed.count, 2136);
+  assert.equal(Object.keys(packed.assets || {}).length, 2136);
+  assert.equal(packed.source?.commit, "422b5538595676da918c288a4230cb5e22a1ee7e");
+  assert.equal(packed.source?.license, "CC BY-SA 3.0");
+  assert.equal(packed.catalog?.datasetId, "kanji-joyo");
+  assert.equal(packed.catalog?.count, 2136);
+  assert.match(packed.catalog?.sha256 || "", /^[a-f0-9]{64}$/);
+}
+
 const expectedManifestVersion = createHash("sha256").update(JSON.stringify({
   schemaVersion: onDisk.schemaVersion,
   appVersion: onDisk.appVersion,
