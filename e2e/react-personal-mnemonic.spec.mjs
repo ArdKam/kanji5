@@ -55,7 +55,6 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload in 
   await expect(editor).toHaveValue("A student learning under a roof.");
 
   await page.reload();
-  await enterLearning(page);
   const reloaded = await openFirstKanjiMnemonic(page);
   await expect(reloaded.editor).toHaveValue("A student learning under a roof.");
 
@@ -68,7 +67,6 @@ test("personal mnemonic can be saved, edited, cleared, and survives a reload in 
   await expect(reloaded.editor).toHaveValue("");
 
   await page.reload();
-  await enterLearning(page);
   const clearedAfterReload = await openFirstKanjiMnemonic(page);
   await expect(clearedAfterReload.editor).toHaveValue("");
 });
