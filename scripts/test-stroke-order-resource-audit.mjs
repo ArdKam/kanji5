@@ -88,4 +88,14 @@ assert.throws(() => parseKanjiVgTarGzip(Buffer.from("not gzip")), /KANJIVG_ARCHI
 
 const strokeCore = await fs.readFile("frontend/src/app/stroke-order-core.ts", "utf8");
 assert.match(strokeCore, new RegExp(KANJIVG_SOURCE.commit));
+
+const unrelatedArchive = makeTarGzip([
+  ["kanjivg-fixture/kanji/04e00.svg", "<svg><path id='g-s1' d='M4 4'/></svg>"],
+]);
+const noMatches = buildStrokeOrderInventory({ count: 1, kanji: [{ character: "語" }] }, unrelatedArchive);
+assert.equal(noMatches.complete, false);
+assert.equal(noMatches.summary.foundSvgCount, 0);
+assert.equal(noMatches.summary.singleJsonPackRawBytes, 0);
+assert.ok(noMatches.summary.layouts.every(layout => layout.rawBytes === 0 && layout.gzipBytes === 0));
+
 console.log("Stroke-order resource inventory contracts passed.");
