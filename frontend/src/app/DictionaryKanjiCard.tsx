@@ -5,6 +5,7 @@ import { TraditionalRadical } from "./TraditionalRadical";
 import { HandwritingPractice } from "./HandwritingPractice";
 import { StrokeOrderViewer } from "./StrokeOrderViewer";
 import { DictionaryAudio, DictionaryReading } from "./DictionaryPrimitives";
+import { cancelJapaneseAudio } from "./JapaneseAudioButton";
 import { VocabularyExamples } from "./VocabularyExamples";
 import { formatNumber, t, type Language } from "./i18n";
 import { useModalDialog } from "./useModalDialog";
@@ -135,6 +136,7 @@ export function DictionaryKanjiCard({
   }, [item.character]);
 
   useEffect(() => {
+    cancelJapaneseAudio();
     setActiveSection("overview");
     setHiraganaReadings(false);
   }, [item.character]);
@@ -160,6 +162,7 @@ export function DictionaryKanjiCard({
     const nextIndex = direction === "next" ? index + 1 : index - 1;
     const nextItem = navItems[nextIndex];
     if (!nextItem) return;
+    cancelJapaneseAudio();
     setNavigationDirection(direction);
     onSelectKanji(nextItem);
   };
@@ -245,7 +248,7 @@ export function DictionaryKanjiCard({
         <div className="dictionary-overview-copy">
           <div className="dictionary-overview-reading-line">
             <span className="dictionary-overview-reading">{item.on.slice(0, 2).join(" · ") || item.kun.slice(0, 2).join(" · ") || "—"}</span>
-            <DictionaryAudio value={item.on[0] || item.kun[0] || item.character} label={t("playKanjiPronunciation", language)} />
+            <DictionaryAudio value={item.on[0] || item.kun[0] || item.character} label={t("playReading", language) + " " + (item.on[0] || item.kun[0] || item.character)} scopeKey={item.character} />
           </div>
           {item.meanings.length ? (
             <div className="dictionary-card-section dictionary-overview-meaning" dir="auto" style={{ margin: 0, padding: 0, border: 0, background: "transparent" }}>
@@ -273,8 +276,8 @@ export function DictionaryKanjiCard({
         </button>
       </div>
       <div className="readings learning-back-readings dictionary-readings">
-        <DictionaryReading title="On’yomi" values={displayedOn} language={language} />
-        <DictionaryReading title="Kun’yomi" values={displayedKun} language={language} />
+        <DictionaryReading title="On’yomi" values={displayedOn} language={language} scopeKey={item.character} />
+        <DictionaryReading title="Kun’yomi" values={displayedKun} language={language} scopeKey={item.character} />
       </div>
       <div className="dictionary-card-meta">
         {item.strokes ? <span>{t("dictionaryStrokes", language)} {formatNumber(item.strokes, language)}</span> : null}

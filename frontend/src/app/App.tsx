@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { ensureLearningCardStyles } from "./KanjiStructurePreview";
 import { LearningCardBack, type LearningCardExample } from "./LearningCardBack";
+import { JapaneseAudioButton } from "./JapaneseAudioButton";
 import { StatsDialog } from "./StatsDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { PracticeHome } from "./PracticeHome";
@@ -85,7 +86,7 @@ const modalityLabel=(modality:string,stage:string)=>{
 const languageSafeContentUnavailable=(mode:string)=>getLanguage()==="fa"?(mode==="context"?"برای این جمله گزینه‌های امن کافی نیست؛ تمرین بعدی را انتخاب کن.":"برای این واژه گزینه‌های امن کافی نیست؛ تمرین بعدی را انتخاب کن."):(mode==="context"?"Not enough safe choices are available for this sentence. Continue to the next exercise.":"Not enough safe choices are available for this word. Continue to the next exercise.");
 
 function Progress({value,label}:{value:number;label:string}){return <div className="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}><span style={{width:Math.max(0,Math.min(100,value))+"%"}}/></div>}
-function Audio({value,label}:{value:string;label:string}){const unsupported=typeof window.speechSynthesis?.speak!=="function"||typeof window.SpeechSynthesisUtterance!=="function";return <button className="audio-button" type="button" disabled={unsupported} aria-label={unsupported?t("audioUnavailable"):label} onClick={()=>{if(unsupported)return;const u=new SpeechSynthesisUtterance(value);u.lang="ja-JP";u.rate=.85;window.speechSynthesis.cancel();window.speechSynthesis.speak(u)}}><UiIcon name="audio" /></button>}
+function Audio({value,label,scopeKey}:{value:string;label:string;scopeKey:string}){return <JapaneseAudioButton value={value} label={label} scopeKey={scopeKey} className="audio-button"/>}
 
 const ratingOptions=()=>[["Again",t("again")],["Hard",t("hard")],["Good",t("good")],["Easy",t("easy")]] as const;
 
@@ -273,7 +274,7 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
       <div ref={frontFaceRef} className="learning-card-face learning-card-front" aria-hidden={revealed} inert={revealed}>
         <div className="card-topline learning-card-topline"><span className="eyebrow learning-context-label">{t("activeRecallLabel",getLanguage())}</span><span className={card.isNew?"badge badge-red":"badge"}>{card.isNew?t("newKanji"):t("learningReview")}</span></div>
         <h2 className="sr-only">{t("learningCard")}</h2>
-        <div className="kanji-row"><span className="kanji-display" lang="ja" dir="ltr">{text(card.character)}</span>{card.character?<span className="kanji-audio-control"><Audio value={card.character} label={t("playKanjiPronunciation")}/></span>:null}</div>
+        <div className="kanji-row"><span className="kanji-display" lang="ja" dir="ltr">{text(card.character)}</span>{card.character?<span className="kanji-audio-control"><Audio value={card.character} label={t("playKanjiPronunciation")} scopeKey={card.character+":"+(revealed?"back":"front")}/></span>:null}</div>
         <p id="learning-recall-cue" className="learning-recall-cue">{learningCopy("recallBeforeReveal",getLanguage())}</p>
         <button className="button primary wide" type="button" aria-describedby="learning-recall-cue" onClick={handleReveal} disabled={revealed||Boolean(busy)||revealStylesPending}>{learningCopy("revealMeaningAndReadings",getLanguage())}</button>
       </div>
@@ -295,7 +296,7 @@ function Learning({card,busy,onReveal,onRate,onOpenDictionary}:{card:NonNullable
           examplesError={examplesError}
           onRetryExamples={()=>setExamplesRetryKey(value=>value+1)}
           onOpenDictionary={onOpenDictionary}
-          renderAudio={(value,label)=><Audio value={value} label={label}/>}
+          renderAudio={(value,label)=><Audio value={value} label={label} scopeKey={card.character+":"+(revealed?"back":"front")}/>}
         />
         <div className="learning-back-footer">
           <p className="rating-prompt">{learningCopy("rateRecall",getLanguage())}</p>

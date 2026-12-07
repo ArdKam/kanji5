@@ -1650,3 +1650,8 @@
     max-height:min(520px,calc(100dvh - 16px));
   }
 }
+
+/* Each Dictionary reading has its own matching pronunciation control. */
+.dictionary-reading-values{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0;}
+.dictionary-reading-item{display:inline-flex;align-items:center;gap:4px;min-height:44px;white-space:nowrap;}
+.dictionary-reading-item .dictionary-audio-button{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;}

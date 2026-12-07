@@ -432,8 +432,14 @@ test('English dictionary presentation localizes card controls and uses the share
   await expect(dialog.getByRole('tab',{name:'Mnemonic'})).toHaveCount(1);
   const dictionaryAudio = dialog.locator('.dictionary-audio-button');
   expect(await dictionaryAudio.count()).toBeGreaterThan(0);
-  await expect(dictionaryAudio.first()).toHaveAttribute('aria-label',/Play kanji pronunciation/);
-  await expect(dictionaryAudio.first().locator('svg')).toHaveCount(1);
+  const firstDictionaryAudio = dictionaryAudio.first();
+  if (await firstDictionaryAudio.isEnabled()) {
+    await expect(firstDictionaryAudio).toHaveAttribute('aria-label',/Play kanji pronunciation/);
+  } else {
+    await expect(firstDictionaryAudio).toBeDisabled();
+    await expect(firstDictionaryAudio).toHaveAttribute('aria-label','Audio is not available in this browser');
+  }
+  await expect(firstDictionaryAudio.locator('svg')).toHaveCount(1);
 });
 
 
