@@ -64,6 +64,27 @@ for(const required of ['./v2-domain-core.js','./v2-evidence-core.js','./v2-relat
 }
 assert.ok(shell.includes("./resources/manifest.json"),"The versioned resource manifest must be part of the installed shell.");
 assert.ok(fs.existsSync("resources/manifest.json"),"The build-generated resource manifest must exist.");
+assert.ok(!shell.includes("./stroke-order-pack.json"),
+  "The complete optional stroke-order library must never be part of the initial shell precache.");
+assert.ok(sw.includes("const OPTIONAL_RESOURCE_FILES=new Set(['stroke-order-pack.json'])"),
+  "The full stroke-order library must be classified as an optional resource.");
+assert.ok(sw.includes("for(const file of REQUIRED_RESOURCE_FILES)"),
+  "Only the established five core resources may be required for service-worker activation.");
+assert.ok(sw.includes("optionalPacks:manifest.packs.filter(item=>!item.requiredForStartup)"),
+  "The manifest's optional pack metadata must be recorded without staging its payload.");
+assert.ok(sw.includes("data.type==='KANJI5_RESOURCE_PACK_STATUS'"),
+  "The service worker must expose an explicit optional-pack status request.");
+assert.ok(sw.includes("data.type==='KANJI5_RESOURCE_PACK_DOWNLOAD'"),
+  "The optional pack must be downloaded only through an explicit user request.");
+assert.ok(sw.includes("data.type==='KANJI5_RESOURCE_PACK_CANCEL'"),
+  "An optional resource download must be cancellable.");
+assert.ok(sw.includes("await resourceResponseMatches(verified,resource)"),
+  "The optional payload must pass byte-count and SHA-256 integrity verification.");
+assert.ok(sw.includes("await control.put(RESOURCE_OPTIONAL_ACTIVE_KEY"),
+  "The optional resource pointer must change only after verification.");
+assert.ok(sw.includes("readOptionalResourceState()"),
+  "Optional cache state must be separate from the required startup resource pointer.");
+
 for(const asset of ["./kanji-data.json","./kanji-components.json","./kanji-visual-structure.json","./kanji-radicals.json","./kanji-radical-map.json"]){
   assert.ok(!shell.includes(asset),"Managed content assets must not be duplicated in the shell cache: "+asset);
 }
