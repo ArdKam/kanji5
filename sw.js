@@ -15,7 +15,11 @@ const RESOURCE_STAGE_CACHE_PREFIX='kanji5-resource-stage-';
 const RESOURCE_PACK_CACHE_PREFIX='kanji5-resource-pack-';
 const RESOURCE_ACTIVE_KEY=new URL('./__kanji5_resource_active_state__',self.location.href).href;
 const RESOURCE_STAGE_KEY=new URL('./__kanji5_resource_stage_state__',self.location.href).href;
-const MANAGED_RESOURCE_FILES=new Set(['kanji-data.json','kanji-components.json','kanji-visual-structure.json','kanji-radicals.json','kanji-radical-map.json']);
+const REQUIRED_RESOURCE_FILES=new Set(['kanji-data.json','kanji-components.json','kanji-visual-structure.json','kanji-radicals.json','kanji-radical-map.json']);
+const OPTIONAL_RESOURCE_FILES=new Set(['stroke-order-pack.json']);
+const MANAGED_RESOURCE_FILES=new Set([...REQUIRED_RESOURCE_FILES,...OPTIONAL_RESOURCE_FILES]);
+const RESOURCE_OPTIONAL_ACTIVE_KEY=new URL('./__kanji5_optional_resource_active_state__',self.location.href).href;
+const OPTIONAL_RESOURCE_DOWNLOADS=new Map();
 const VERIFIED_RESOURCE_KEYS=new Set();
 function verifiedResourceKey(resource){return resource.cacheName+'|'+resource.url+'|'+resource.sha256}
 
@@ -68,10 +72,20 @@ async function validateResourceManifest(manifest){
   if(!manifest.packs.some(pack=>pack.id==='core-kanji'&&pack.requiredForStartup)){
     throw new Error('SW_RESOURCE_CORE_KANJI_PACK_MISSING');
   }
-  for(const file of MANAGED_RESOURCE_FILES){
+  for(const file of REQUIRED_RESOURCE_FILES){
     const expected=new URL('./'+file,self.location.href).href;
     if(!urls.has(expected))throw new Error('SW_RESOURCE_REQUIRED_FILE_MISSING:'+file);
     if(!requiredUrls.has(expected))throw new Error('SW_RESOURCE_FILE_NOT_REQUIRED_FOR_OFFLINE:'+file);
+  }
+  for(const file of OPTIONAL_RESOURCE_FILES){
+    const expected=new URL('./'+file,self.location.href).href;
+    if(urls.has(expected)&&requiredUrls.has(expected)){
+      throw new Error('SW_RESOURCE_OPTIONAL_FILE_MARKED_REQUIRED:'+file);
+    }
+    const pack=manifest.packs.find(item=>item.resources.some(resource=>absoluteResourceUrl(resource).href===expected));
+    if(pack&&(pack.id!=='stroke-order-library'||pack.requiredForStartup)){
+      throw new Error('SW_RESOURCE_OPTIONAL_PACK_POLICY_INVALID:'+pack.id);
+    }
   }
   for(const pack of manifest.packs){
     const versionInput=pack.resources.map(resource=>({
@@ -108,7 +122,7 @@ async function stageResourcePacks(){
   const response=await fetch(RESOURCE_MANIFEST_URL,{cache:'no-store'});
   if(!response.ok)throw new Error('SW_RESOURCE_MANIFEST_FETCH_FAILED:'+response.status);
   const manifest=await validateResourceManifest(await response.clone().json());
-  const state={schemaVersion:1,manifestVersion:manifest.manifestVersion,appVersion:manifest.appVersion,dataset:manifest.dataset||null,packs:[],resources:[]};
+  const state={schemaVersion:1,manifestVersion:manifest.manifestVersion,appVersion:manifest.appVersion,dataset:manifest.dataset||null,packs:[],resources:[],optionalPacks:manifest.packs.filter(item=>!item.requiredForStartup).map(pack=>({id:pack.id,version:pack.version,cacheName:resourcePackCacheName(pack),resources:pack.resources.map(resource=>({url:resource.url,sizeBytes:resource.sizeBytes,sha256:resource.sha256,contentType:resource.contentType,cacheName:resourcePackCacheName(pack)}))}))};
   for(const pack of manifest.packs.filter(item=>item.requiredForStartup)){
     const cacheName=resourcePackCacheName(pack);
     const cache=await caches.open(cacheName);
@@ -157,7 +171,26 @@ async function activateStagedResourcePacks(){
   }
   const control=await caches.open(RESOURCE_CONTROL_CACHE);
   await control.put(RESOURCE_ACTIVE_KEY,new Response(JSON.stringify(state),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'} }));
+  const optionalState=await readOptionalResourceState();
+  if(optionalState){
+    const optionalPack=state.optionalPacks.find(pack=>pack.id===optionalState.packId&&pack.version===optionalState.version);
+    const optionalResource=optionalPack?.resources.find(resource=>resource.url===optionalState.resource?.url);
+    let valid=false;
+    if(optionalResource&&optionalState.resource?.sha256===optionalResource.sha256){
+      const cache=await caches.open(optionalResource.cacheName);
+      const response=await cache.match(absoluteResourceUrl(optionalResource).href,{ignoreSearch:true});
+      valid=Boolean(response&&await resourceResponseMatches(response,optionalResource));
+    }
+    if(!valid)await control.delete(RESOURCE_OPTIONAL_ACTIVE_KEY);
+    else state.activeOptionalPack=optionalState;
+  }
   return state;
+}
+async function readOptionalResourceState(){
+  const control=await caches.open(RESOURCE_CONTROL_CACHE);
+  const response=await control.match(RESOURCE_OPTIONAL_ACTIVE_KEY);
+  if(!response)return null;
+  try{return await response.json()}catch(_){return null}
 }
 async function readActiveResourceState(){
   const control=await caches.open(RESOURCE_CONTROL_CACHE);
@@ -168,7 +201,13 @@ async function readActiveResourceState(){
 async function resourcePackCacheFirst(request){
   const state=await readActiveResourceState();
   const requestUrl=new URL(request.url);
-  const resource=state?.resources?.find(item=>absoluteResourceUrl(item).pathname===requestUrl.pathname);
+  let resource=state?.resources?.find(item=>absoluteResourceUrl(item).pathname===requestUrl.pathname);
+  if(!resource){
+    const optionalState=await readOptionalResourceState();
+    if(optionalState?.resource&&absoluteResourceUrl(optionalState.resource).pathname===requestUrl.pathname){
+      resource=optionalState.resource;
+    }
+  }
   if(!resource)return new Response(JSON.stringify({error:'resource-not-in-active-manifest'}),{status:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Kanji5-Resource-Unavailable':'1'}});
   const cache=await caches.open(resource.cacheName);
   const key=absoluteResourceUrl(resource).href;
@@ -241,7 +280,7 @@ self.addEventListener('install',e=>e.waitUntil(Promise.all([
 ])));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   const state=await activateStagedResourcePacks();
-  const keep=new Set([CACHE,API_CACHE,RESOURCE_CONTROL_CACHE,...state.packs.map(pack=>pack.cacheName)]);
+  const keep=new Set([CACHE,API_CACHE,RESOURCE_CONTROL_CACHE,...state.packs.map(pack=>pack.cacheName),...(state.activeOptionalPack?.cacheName?[state.activeOptionalPack.cacheName]:[])]);
   const keys=await caches.keys();
   await Promise.all(keys.filter(key=>key.startsWith('kanji5-')&&!keep.has(key)).map(key=>caches.delete(key)));
   await self.clients.claim();
