@@ -64,6 +64,66 @@ export const STARTER_SELECTION = Object.freeze([
   { written:'決める', reading:'きめる', level:'N4' },
 ]);
 
+export const PERSIAN_GLOSSARY_VERSION = "1.0.0";
+
+export const PERSIAN_GLOSSARY = Object.freeze({
+  "学校|がっこう": Object.freeze(["مدرسه"]),
+  "学生|がくせい": Object.freeze(["دانشجو", "دانش‌آموز"]),
+  "先生|せんせい": Object.freeze(["معلم", "آموزگار", "استاد"]),
+  "日本語|にほんご": Object.freeze(["زبان ژاپنی"]),
+  "時間|じかん": Object.freeze(["زمان", "وقت"]),
+  "今日|きょう": Object.freeze(["امروز"]),
+  "明日|あした": Object.freeze(["فردا"]),
+  "昨日|きのう": Object.freeze(["دیروز"]),
+  "人|ひと": Object.freeze(["انسان", "شخص"]),
+  "本|ほん": Object.freeze(["کتاب"]),
+  "水|みず": Object.freeze(["آب"]),
+  "食べる|たべる": Object.freeze(["خوردن"]),
+  "飲む|のむ": Object.freeze(["نوشیدن"]),
+  "行く|いく": Object.freeze(["رفتن"]),
+  "来る|くる": Object.freeze(["آمدن"]),
+  "見る|みる": Object.freeze(["دیدن", "نگاه کردن"]),
+  "聞く|きく": Object.freeze(["شنیدن", "گوش دادن", "پرسیدن"]),
+  "読む|よむ": Object.freeze(["خواندن"]),
+  "書く|かく": Object.freeze(["نوشتن"]),
+  "買う|かう": Object.freeze(["خریدن"]),
+  "犬|いぬ": Object.freeze(["سگ"]),
+  "猫|ねこ": Object.freeze(["گربه"]),
+  "駅|えき": Object.freeze(["ایستگاه"]),
+  "電車|でんしゃ": Object.freeze(["قطار", "قطار برقی"]),
+  "友達|ともだち": Object.freeze(["دوست"]),
+  "好き|すき": Object.freeze(["دوست داشتن", "مورد علاقه"]),
+  "元気|げんき": Object.freeze(["سرحال", "بانشاط", "سالم"]),
+  "大きい|おおきい": Object.freeze(["بزرگ"]),
+  "小さい|ちいさい": Object.freeze(["کوچک"]),
+  "新しい|あたらしい": Object.freeze(["جدید", "تازه"]),
+  "これ|これ": Object.freeze(["این"]),
+  "それ|それ": Object.freeze(["آن"]),
+  "あれ|あれ": Object.freeze(["آن (دورتر)"]),
+  "どこ|どこ": Object.freeze(["کجا"]),
+  "だれ|だれ": Object.freeze(["چه کسی"]),
+  "いつ|いつ": Object.freeze(["چه وقت", "کی"]),
+  "便利|べんり": Object.freeze(["کاربردی", "راحت"]),
+  "必要|ひつよう": Object.freeze(["لازم", "ضروری"]),
+  "説明|せつめい": Object.freeze(["توضیح", "شرح"]),
+  "予約|よやく": Object.freeze(["رزرو"]),
+  "予定|よてい": Object.freeze(["برنامه", "قرار"]),
+  "準備|じゅんび": Object.freeze(["آماده‌سازی", "آمادگی"]),
+  "経験|けいけん": Object.freeze(["تجربه"]),
+  "約束|やくそく": Object.freeze(["قول", "وعده", "قرار"]),
+  "心配|しんぱい": Object.freeze(["نگرانی", "دلواپسی"]),
+  "旅行|りょこう": Object.freeze(["سفر"]),
+  "続ける|つづける": Object.freeze(["ادامه دادن"]),
+  "決める|きめる": Object.freeze(["تصمیم گرفتن", "تعیین کردن"]),
+});
+
+export const PERSIAN_GLOSS_PROVENANCE = Object.freeze({
+  source: "Rinemi editorial Persian glossary",
+  version: PERSIAN_GLOSSARY_VERSION,
+  language: "fa",
+  basis: "JMdict English senses",
+});
+
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const unique = values => [...new Set(values.filter(Boolean))];
@@ -154,9 +214,10 @@ function toVocabularyEntry(word, selection, dictionary) {
     levelBasis: 'Rinemi curriculum estimate; not an official JLPT vocabulary list',
     common: Boolean(selectedKanji?.common || selectedKana.common),
     readingRestrictions: [...(selectedKana.appliesToKanji || [])],
-    persianMeanings: [],
+    persianMeanings: [...(PERSIAN_GLOSSARY[selection.written + '|' + selection.reading] || [])],
+    persianMeaningProvenance: PERSIAN_GLOSSARY[selection.written + '|' + selection.reading]?.length ? PERSIAN_GLOSS_PROVENANCE : null,
     examples: [],
-    sourceReview: 'Dictionary forms and English glosses are from JMdict; pedagogical review and Persian translation are pending.',
+    sourceReview: 'Dictionary forms and English glosses are from JMdict. Persian glosses are a separate Rinemi editorial layer based on the JMdict English senses; example sentences still need review.',
   };
 }
 
