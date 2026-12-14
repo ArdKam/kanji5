@@ -277,7 +277,7 @@ try {
     if (!/^rinemi-backup-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename())) {
       throw new Error('LIVE_SMOKE_UNEXPECTED_BACKUP_FILENAME: ' + download.suggestedFilename());
     }
-    await expect(settings.getByRole('status')).toContainText('Backup exported successfully.');
+    await expect(settings.locator('.settings-data-backup-status')).toContainText('Backup exported successfully.');
     await settings.locator('button.button.secondary').getByText('Close', { exact: true }).click();
 
     await page.locator('.account-button:visible').click();
