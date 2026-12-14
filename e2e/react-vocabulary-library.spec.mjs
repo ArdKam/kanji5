@@ -63,6 +63,14 @@ test("Vocabulary Library provides Persian RTL presentation and responsive layout
   await expect(library).toHaveAttribute("dir", "rtl");
   await expect(library.getByRole("heading", { name: "واژگان", exact: true })).toBeVisible();
   await expect(library.locator(".vocabulary-row").first()).toBeVisible({ timeout: 20000 });
+  const search = library.locator(".vocabulary-search input");
+  await search.fill("مدرسه");
+  const schoolRow = library.locator(".vocabulary-row").filter({ hasText: "学校" });
+  await expect(schoolRow).toHaveCount(1);
+  await schoolRow.click();
+  const schoolDetail = library.locator(".vocabulary-detail");
+  await expect(schoolDetail).toContainText("مدرسه");
+  await expect(schoolDetail).toContainText("ترجمهٔ تدوین‌شده برای Rinemi");
 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.screenshot({ path: "test-results/vocabulary-library-fa-mobile.png", fullPage: true });
