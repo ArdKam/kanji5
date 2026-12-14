@@ -55,13 +55,14 @@ const copy = {
     synthetic: "Browser-generated speech, not a native-speaker recording.",
     meanings: "English meanings",
     persian: "Persian meaning",
-    persianPending: "No reviewed Persian gloss is available in this starter pack.",
+    persianPending: "A Persian gloss has not been added for this entry yet.",
+    persianProvenance: "Rinemi editorial translation based on JMdict English senses; not a JMdict field.",
     examples: "Examples",
     examplesPending: "Reviewed example sentences have not been added to this starter pack yet.",
     linkedKanji: "Linked kanji",
     openKanji: "Open kanji",
     source: "Source and review status",
-    sourceReview: "Dictionary spelling, reading, and English glosses are from JMdict. Pedagogical review is pending.",
+    sourceReview: "Dictionary spelling, reading, and English glosses are from JMdict. Persian glosses are maintained separately by Rinemi; example sentences still need review.",
     levelNote: "N5/N4 are Rinemi estimates for navigation, not official JLPT vocabulary classifications.",
     attribution: "JMdict © Electronic Dictionary Research and Development Group (EDRDG). Derived starter selection prepared by Rinemi.",
     license: "CC BY-SA 4.0 licence",
@@ -109,13 +110,14 @@ const copy = {
     synthetic: "صدای تولیدشده توسط مرورگر است، نه ضبط گویشور بومی.",
     meanings: "معنی انگلیسی",
     persian: "معنی فارسی",
-    persianPending: "در این مجموعه هنوز معنی فارسیِ بازبینی‌شده‌ای موجود نیست.",
+    persianPending: "برای این واژه هنوز معادل فارسی ثبت نشده است.",
+    persianProvenance: "ترجمهٔ تدوین‌شده برای Rinemi بر پایهٔ معنی انگلیسی JMdict؛ این فیلد بخشی از JMdict نیست.",
     examples: "مثال‌ها",
     examplesPending: "هنوز جملهٔ نمونهٔ بازبینی‌شده‌ای به این مجموعه اضافه نشده است.",
     linkedKanji: "کانجی‌های مرتبط",
     openKanji: "نمایش کانجی",
     source: "منبع و وضعیت بازبینی",
-    sourceReview: "املاء، خوانش و معنی انگلیسی از JMdict هستند؛ بازبینی آموزشی هنوز انجام نشده است.",
+    sourceReview: "املاء، خوانش و معنی انگلیسی از JMdict هستند. معادل‌های فارسی لایه‌ای جداگانه و تدوین‌شده برای Rinemi هستند؛ جمله‌های نمونه هنوز به بازبینی نیاز دارند.",
     levelNote: "برچسب‌های N5/N4 برآورد آموزشی Rinemi هستند و فهرست رسمی واژگان JLPT نیستند.",
     attribution: "JMdict © گروه پژوهش و توسعهٔ فرهنگ لغت الکترونیکی (EDRDG). گزینش اولیه توسط Rinemi تهیه شده است.",
     license: "مجوز CC BY-SA 4.0",
@@ -227,7 +229,7 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
       if (part === "verb" && !isVerb(item)) return false;
       if (part === "adjective" && !isAdjective(item)) return false;
       if (!term) return true;
-      return [item.written, item.reading, ...item.glosses].some(value =>
+      return [item.written, item.reading, ...item.glosses, ...item.persianMeanings].some(value =>
         value.normalize("NFKC").toLocaleLowerCase().includes(term)
       );
     });
@@ -366,7 +368,12 @@ export function VocabularyLibrary({ language, onClose, onOpenKanji }: Props) {
                   </div>
                   <div className="vocabulary-section">
                     <h3>{text.persian}</h3>
-                    <p>{text.persianPending}</p>
+                    {selected.persianMeanings.length ? (
+                      <>
+                        <ul>{selected.persianMeanings.map((meaning, index) => <li key={index} lang="fa">{meaning}</li>)}</ul>
+                        {selected.persianMeaningProvenance ? <small>{text.persianProvenance}</small> : null}
+                      </>
+                    ) : <p>{text.persianPending}</p>}
                   </div>
                   <div className="vocabulary-section">
                     <h3>{text.examples}</h3>

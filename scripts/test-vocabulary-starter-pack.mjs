@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildVocabularyPack, extractJsonFromTarGzip } from './build-vocabulary-starter-pack.mjs';
+import { buildVocabularyPack, extractJsonFromTarGzip, PERSIAN_GLOSSARY, PERSIAN_GLOSS_PROVENANCE, STARTER_SELECTION } from './build-vocabulary-starter-pack.mjs';
 import { gzipSync } from 'node:zlib';
 
 const fixture = {
@@ -19,6 +19,11 @@ const fixture = {
   }],
 };
 
+assert.equal(Object.keys(PERSIAN_GLOSSARY).length, STARTER_SELECTION.length);
+for (const item of STARTER_SELECTION) {
+  assert.ok(PERSIAN_GLOSSARY[item.written + '|' + item.reading]?.length, 'Persian glossary missing: ' + item.written);
+}
+
 const pack = buildVocabularyPack(fixture, [{ written: '学校', reading: 'がっこう', level: 'N5' }]);
 assert.equal(pack.entries.length, 1);
 assert.equal(pack.entries[0].written, '学校');
@@ -31,7 +36,8 @@ assert.equal(pack.entries[0].partOfSpeech[0], 'n');
 assert.equal(pack.entries[0].partOfSpeechLabels[0].label, 'noun (common)');
 assert.deepEqual(pack.entries[0].linkedKanji, ['kanji:学', 'kanji:校']);
 assert.equal(pack.entries[0].level, 'N5');
-assert.equal(pack.entries[0].persianMeanings.length, 0);
+assert.deepEqual(pack.entries[0].persianMeanings, ['مدرسه']);
+assert.deepEqual(pack.entries[0].persianMeaningProvenance, PERSIAN_GLOSS_PROVENANCE);
 assert.equal(pack.entries[0].examples.length, 0);
 assert.match(pack.entriesChecksum, /^[a-f0-9]{64}$/);
 
@@ -101,6 +107,7 @@ const kanaOnlyPack = buildVocabularyPack(kanaOnlyFixture, [{ written: 'これ', 
 assert.equal(kanaOnlyPack.entries[0].written, 'これ');
 assert.equal(kanaOnlyPack.entries[0].reading, 'これ');
 assert.equal(kanaOnlyPack.entries[0].glosses[0], 'this');
+assert.deepEqual(kanaOnlyPack.entries[0].persianMeanings, ['این']);
 
 
 function tarFile(name, value) {

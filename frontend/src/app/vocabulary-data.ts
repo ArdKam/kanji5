@@ -18,6 +18,7 @@ export type VocabularyLibraryEntry = {
   common: boolean;
   readingRestrictions: string[];
   persianMeanings: string[];
+  persianMeaningProvenance?: { source: string; version: string; language: "fa"; basis: string } | null;
   examples: Array<{ japanese: string; translation?: string; source?: string; reviewStatus?: string }>;
   sourceReview: string;
 };
@@ -65,6 +66,9 @@ function validateEntry(value: unknown): value is VocabularyLibraryEntry {
     value.glosses.every(item => typeof item === "string" && item.trim().length > 0) &&
     Array.isArray(value.linkedKanji) &&
     Array.isArray(value.partOfSpeech) &&
+    Array.isArray(value.persianMeanings) &&
+    value.persianMeanings.every(item => typeof item === "string" && item.trim().length > 0) &&
+    (value.persianMeanings.length === 0 || (isObject(value.persianMeaningProvenance) && typeof value.persianMeaningProvenance.source === "string" && typeof value.persianMeaningProvenance.version === "string" && value.persianMeaningProvenance.language === "fa" && typeof value.persianMeaningProvenance.basis === "string")) &&
     typeof value.level === "string" &&
     isObject(value.provenance) &&
     typeof value.provenance.source === "string";
