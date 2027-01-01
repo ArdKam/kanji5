@@ -76,6 +76,17 @@ A successful track transition is persisted using the existing content-evidence s
 7. Run the reading-track core test, v1.9/v2 contract test and complete npm test suite. Add fixtures for new reading patterns and grading aliases.
 8. Add the tracks to v1.9-reading-track-curriculum.js. Keep the registry empty or the character inactive until all gates pass.
 
+## Editorial review compiler
+
+The editorial workbench now has a separate approval and compilation step:
+
+- `npm run reading:review-template` exports candidate IDs, full written/reading forms, glosses and pinned frequency evidence into a blank review template.
+- A qualified reviewer records each kanji-to-word pronunciation contribution, relation, meaning, source provenance and timestamp; they also attest that the pilot reading set is complete and explicitly account for excluded candidates.
+- `npm run reading:compile-curriculum` checks the approval file against the workbench SHA-256, requires at least two tracks per included kanji and two examples per track, rejects unranked/duplicate/unaccounted candidates, and runs the authoritative reading-track core eligibility checks.
+- The compiler writes an audit-preserving candidate module under `artifacts/`. It does not mutate the shipped curriculum registry. Moving content into the runtime remains a separate reviewed code change.
+
+The `independentReview` field is a reviewer attestation, not identity or qualification verification. The tool cannot authenticate a reviewer or independently prove a linguistic judgment. It must never be used to manufacture sign-off. See [the editorial workbench procedure](READING-TRACK-EDITORIAL-WORKBENCH.md).
+
 ## Current rollout status
 
 The progression engine, evidence persistence, sanitized Learning Card contract, practice integration, UI treatment and offline precache are implemented. The shipped curriculum registry is intentionally empty: no track is automatically unlocked until its word-to-kanji associations and frequency rankings are independently reviewed. Therefore the existing Reading UI and legacy reading practice remain the fallback for all kanji until reviewed entries are added.
